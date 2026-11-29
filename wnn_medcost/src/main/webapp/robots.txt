@@ -1,3 +1,8 @@
 User-agent: *
 Allow: /
+# 내부 기능(양식 전송·화면 호출) 주소 — 색인 대상이 아니므로 크롤링 제외 (2026-11-30, 404 오류 정리)
+Disallow: /join/
+Disallow: /mangr/
+Disallow: /user/
+Disallow: /popup/
 Sitemap: https://winner797.co.kr/wnn_consult/sitemap.xml
