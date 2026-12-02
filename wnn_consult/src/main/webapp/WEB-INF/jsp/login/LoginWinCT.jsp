@@ -1101,19 +1101,33 @@
 	       2026-09-14 : NLD 공지(NLD.jpg, 8/11~8/17, 종료)를 추석 연휴 휴무 안내로 교체.
 	         게시 기간 2026.09.17 00:00 ~ 2026.09.27 23:59 (휴무 자체는 9/24~9/27).
 	         확인을 위해 <시작일만> 9/14 로 앞당겨 둠.
-	         → 확인 끝나면 START 를 '2026-09-17' 로 되돌릴 것. */
-	    var HOLIDAY_START = '2026-09-17';
-	    var HOLIDAY_END   = '2026-09-27';
-	    var HOLIDAY_IMG   = '/wnn_consult/images/winct/Chuseok.png';
+	         → 확인 끝나면 START 를 '2026-09-17' 로 되돌릴 것.
+	       2026-12-02 : 추석 휴무 안내(Chuseok.png, 9/17~9/27, 종료)를 연말연시 휴무 안내로 교체.
+	         게시 기간 2026.12.21(월) 00:00 ~ 2027.01.04(월) 09:00
+	         (휴무: 크리스마스 12/25~12/27, 신정 1/1~1/3, 1/4 오전 9시 업무 재개).
+	         END 에 'YYYY-MM-DD HH:MM' 처럼 시각을 붙이면 그 시각 직전까지만 뜬다(그 시각부터 안 뜸).
+	         시각 없이 날짜만 쓰면 기존처럼 그날 24:00 까지 포함. */
+	    var HOLIDAY_START = '2026-12-21';
+	    var HOLIDAY_END   = '2027-01-04 09:00';
+	    var HOLIDAY_IMG   = '/wnn_consult/images/winct/KakaoTalk_20261202_165727532.png';
 	    var STORAGE_KEY   = 'holiday_hide_' + HOLIDAY_START.replace(/-/g,'');
 
+	    function pad2(n) { return String(n).padStart(2,'0'); }
 	    function todayStr() {
 	        var d = new Date();
-	        return d.getFullYear() + '-'
-	             + String(d.getMonth()+1).padStart(2,'0') + '-'
-	             + String(d.getDate()).padStart(2,'0');
+	        return d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate());
 	    }
-	    function inRange() { var t = todayStr(); return t >= HOLIDAY_START && t <= HOLIDAY_END; }
+	    function nowStr() {
+	        var d = new Date();
+	        return todayStr() + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+	    }
+	    function inRange() {
+	        var now = nowStr();
+	        var start = HOLIDAY_START.length > 10 ? HOLIDAY_START : HOLIDAY_START + ' 00:00';
+	        if (now < start) return false;
+	        if (HOLIDAY_END.length > 10) return now < HOLIDAY_END;   // 시각 지정: 그 시각 전까지
+	        return todayStr() <= HOLIDAY_END;                        // 날짜만: 그날 포함
+	    }
 	    function hiddenToday() {
 	        try { return localStorage.getItem(STORAGE_KEY) === todayStr(); }
 	        catch(e) { return false; }
