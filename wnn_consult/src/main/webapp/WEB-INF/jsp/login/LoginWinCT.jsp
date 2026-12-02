@@ -1091,6 +1091,7 @@
 	    height: 16px;
 	    cursor: pointer;
 	}
+	
 	</style>
 	<script>
 	(function() {
