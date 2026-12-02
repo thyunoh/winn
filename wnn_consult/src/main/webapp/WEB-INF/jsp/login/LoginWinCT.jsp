@@ -1108,6 +1108,7 @@
 	         END 에 'YYYY-MM-DD HH:MM' 처럼 시각을 붙이면 그 시각 직전까지만 뜬다(그 시각부터 안 뜸).
 	         시각 없이 날짜만 쓰면 기존처럼 그날 24:00 까지 포함. */
 	         	         
+	         
 	    var HOLIDAY_START = '2026-12-21';
 	    var HOLIDAY_END   = '2027-01-04 09:00';
 	    var HOLIDAY_IMG   = '/wnn_consult/images/winct/KakaoTalk_20261202_165727532.png';
