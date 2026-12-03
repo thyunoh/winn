@@ -12,7 +12,6 @@
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
 <%@ include file="/WEB-INF/jsp/main/com/head.jsp"%>    
 <meta http-equiv="X-UA-Compatible" content="ie=edge" /> 
-<link href="/bootstrap/css/bootstrap.css" rel="stylesheet">   
 <link href="/asset/css/common.css" rel="stylesheet">
 <meta http-equiv="Cache-Control" content="no-Cache" /> 
 <meta http-equiv="Pragma" content="no-Cache" /> 

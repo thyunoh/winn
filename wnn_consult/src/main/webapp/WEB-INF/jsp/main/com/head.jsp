@@ -1,13 +1,6 @@
-<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>   
-<!-- Bootstrap CSS -->
-<link href="/bootstrap/css/bootstrap.css" rel="stylesheet">   
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%-- 2026-12-04 Search Console 404 정리: 서버에 없는 /bootstrap/css/bootstrap.css, /css/main.css·modal.css·icon.css·
+     base.css·stat.css·daterangepicker.css·reset.css 참조 제거 (모든 페이지에서 404 → 제거해도 화면 영향 없음) --%>
 <link href="/asset/css/common.css" rel="stylesheet">
-<link href="/css/main.css" rel="stylesheet"> 
-<link href="/css/modal.css" rel="stylesheet">
-<link href="/css/icon.css" rel="stylesheet">  
-<!-- <link href="/css/base.css" rel="stylesheet">  -->
-<link href="/css/stat.css" rel="stylesheet"> 
-<link rel="stylesheet" type="text/css" href="/css/daterangepicker.css" /> 
   <!-- 데이트피커 년월 css -->
   <link rel="stylesheet" href="/asset/component/bootstrap-monthpicker.css">
-<link href="/css/reset.css" rel="stylesheet"> 

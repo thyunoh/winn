@@ -2,7 +2,7 @@
     pageEncoding="UTF-8"%>
 <%@taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>    
 	
-	<!-- JQuery 관련
+	<%-- JQuery 관련 (미사용 — HTML 주석은 브라우저·크롤러에 그대로 전달되어 404 주소로 수집되므로 JSP 주석으로 변경)
 	<script type="text/javascript" src='/js/common.js'></script>
 	<script type="text/javascript" src='/css/common.css'></script>
 	<link rel="stylesheet" href="/js/jquery/grid/css/jquery-ui.css" />
@@ -15,7 +15,7 @@
 	<script type="text/javascript" src='<c:url value='/js/jquery/jquery.form.min.js'/>'></script>
 	<script type="text/javascript" src='<c:url value='/js/jquery/jquery-ui.js'/>'></script> 
 	<script type="text/javascript" src='<c:url value='/js/jquery/jquery-ui.min.js'/>'></script>  
-	<script type="text/javascript" src='<c:url value='/asset/js/commonUtil.js'/>'></script>  -->
+	<script type="text/javascript" src='<c:url value='/asset/js/commonUtil.js'/>'></script>  --%>
 	
 <%@ taglib prefix="ui" uri="http://egovframework.gov/ctl/ui"%>
 <%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
@@ -35,8 +35,7 @@
 <meta http-equiv="X-UA-Compatible" content="IE=edge"> </meta>
 <meta name="description" content="">  </meta>
 
-<!-- 부트스트랩 js -->
-<script type="text/javascript" src="/bootstrap/js/bootstrap.bundle.js"></script> 
+<%-- 2026-12-04 서버에 없는 /bootstrap/js/bootstrap.bundle.js, /js/layout.js, /js/common.js 참조 제거 (404) --%>
 <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
 <!-- datepicker js -->
 <script type="text/javascript" src="/asset/js/datepicker/jquery.min.js"></script>
@@ -46,8 +45,6 @@
 <script type="text/javascript" src="/asset/js/pagination.js"></script>
 <!-- 데이트피커 년월 js -->
 <script type="text/javascript" src="/asset/js/monthpicker/bootstrap-monthpicker.js"></script>
-<script src="/js/layout.js"></script>   
-<script src="/js/common.js"></script> 
 <script type="text/javascript" src='/asset/js/jquery/common.js'></script>
 
 	<script type="text/javascript">
@@ -65,8 +62,9 @@
 <!-- JQuery 관련 -->
 <script type="text/javascript" src='/asset/js/jquery/common.js'></script>
 <script type="text/javascript" src="<c:url value='/asset/js/jquery-3.5.1.min.js'/>"></script> 
-<script type="text/javascript" src="<c:url value='/asset/js/commonUtil.js'/>?date=<%= nowTime %>"></script> 
-<script type="text/javascript" src="<c:url value='/asset/js/app-common.js'/>?date=<%= nowTime %>"></script> 
+<%-- 캐시 무효화 값: 공백이 섞인 날짜 문자열 대신 숫자(밀리초) 사용 --%>
+<script type="text/javascript" src="<c:url value='/asset/js/commonUtil.js'/>?date=<%= nowTime.getTime() %>"></script>
+<script type="text/javascript" src="<c:url value='/asset/js/app-common.js'/>?date=<%= nowTime.getTime() %>"></script>
 <script type="text/javascript" src="<c:url value='/asset/js/plugins.min.js'/>"></script>
 <script type="text/javascript" src="<c:url value='/asset/js/default.js'/>"></script>
 <script type="text/javascript" src="<c:url value='/asset/js/tmpl.min.js' />"></script>

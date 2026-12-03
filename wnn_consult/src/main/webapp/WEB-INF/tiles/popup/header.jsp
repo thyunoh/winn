@@ -6,8 +6,8 @@
 	<meta name="description" content="">
 	<script src="https://unpkg.com/ag-grid/dist/ag-grid.min.js"></script>
 	<link rel="stylesheet" href="/js/jqgrid/jquery-ui.css" />
-    <link rel="stylesheet" href="/css/risstyle.css" />
-    <link rel="stylesheet" href="/css/grid.css" />
+    <%-- 2026-12-04 /css/risstyle.css(파일 없음) 제거, grid.css 는 실제 위치(/asset/css)로 수정 --%>
+    <link rel="stylesheet" href="<c:url value='/asset/css/grid.css'/>" />
 	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
 	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" />
 	<script type="text/javascript" src='/js/jquery/common.js'></script>

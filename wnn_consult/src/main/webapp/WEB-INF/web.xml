@@ -58,6 +58,10 @@
   <welcome-file-list>
     <welcome-file>index.do</welcome-file>
   </welcome-file-list>
+  <!-- 세션은 쿠키로만 유지 — 주소에 ;jsessionid=... 가 붙어 검색엔진이 같은 페이지를 다른 주소로 수집하는 문제 방지 (2026-12-04) -->
+  <session-config>
+    <tracking-mode>COOKIE</tracking-mode>
+  </session-config>
   <login-config>
     <auth-method>BASIC</auth-method>
   </login-config>

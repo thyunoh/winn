@@ -694,7 +694,8 @@
 								<img class="img-fluid" src="/wnn_consult/images/winct/e_clip2.svg" alt="e_clip" style="width: 100%; height: 100%; display: block;">
 								<button type="button" class="btn overlay-btn overlay-btn-i1" style="left:5%; top:65%; width:35%; height:20%; 
 								        background-color:transparent !important;" onclick="winCheckOpen()"></button>
-								<a href="/path/to/consulting-intro.pdf" download class="btn overlay-btn overlay-btn-i4 program-button" 
+								<%-- 2026-12-04 임시 주소(/path/to/consulting-intro.pdf, 404) 제거 — 실제 다운로드는 downloadFile() 의 SFTP 경로 사용 --%>
+								<a href="javascript:void(0);" role="button" class="btn overlay-btn overlay-btn-i4 program-button"
 								         style="left:62%; top:30%; width:30%; height:14%; background-color:transparent !important;" onclick="downloadFile()"></a>
 								<a href="https://winner797.net/" target="_blank" rel="noopener noreferrer" class="btn overlay-btn overlay-btn-i5 program-button" 
 								         style="left:62%; top:76%; width:30%; height:14%; background-color:transparent !important;"></a>
