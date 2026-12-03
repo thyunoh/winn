@@ -12,14 +12,13 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" /> 
 <!-- Bootstrap CSS -->
-<link href="/css/winct/bootstrap.css" rel="stylesheet">
-<link href="/css/winct/style.css" rel="stylesheet">
+<link href="<c:url value='/css/winct/bootstrap.css'/>" rel="stylesheet">
+<link href="<c:url value='/css/winct/style.css'/>" rel="stylesheet">
 
 <!-- 부트스트랩 js -->
-<script src="/bootstrap/js/bootstrap.bundle.js"></script>
+<%-- 2026-12-04 서버에 없는 /bootstrap/js/bootstrap.bundle.js, /js/jqgrid_common.js 제거, common.js 는 실제 위치(/asset/js/jquery)로 수정 --%>
 <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
-<script type="text/javascript" src='/js/jqgrid_common.js'></script> 
-<script type="text/javascript" src='/js/jquery/common.js'></script> 
+<script type="text/javascript" src="<c:url value='/asset/js/jquery/common.js'/>"></script> 
 <title>로그인 페이지</title>
 <script type="text/javaScript"> 
 
