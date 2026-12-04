@@ -11,6 +11,7 @@
     · 알림은 ui-message(_alertBox/_confirmBox). 미리보기 서버 : /user/previewExcel.do · 저장 : /user/CellsaveExcelData.do
     · 열(th) 은 아래 COLS 에서 만들어 붙인다 — 머리와 열 수가 어긋나 그리드가 죽는 일이 없다.
 --%>
+
 <link href="/css/winmc/style_comm.css?v=126" rel="stylesheet">
 <style>
   #lxWrap{ color:#28323c; }
@@ -134,6 +135,12 @@
     return (m.length===2) ? decodeURIComponent(m.pop().split(';').shift()) : '';
   }
   function hospCd(){ return String(getCookie('s_hospid')||'').trim(); }
+  /* 병원명 쿠키 s_hospnm 은 login 화면이 escape() 로 심는다(%uC778…) — decodeURIComponent 는 여기서 던지므로 unescape 로 읽는다 */
+  function hospNmCookie(){
+    var m = ('; '+document.cookie).split('; s_hospnm=');
+    var v = (m.length===2) ? m.pop().split(';').shift() : '';
+    return String(unescape(v)||'').trim();
+  }
   /* 날짜 표기 : 20260107 → 2026-01-07 (형식이 다르면 원문 그대로) */
   function ymd(v){ var s=String(v||''); return /^\d{8}$/.test(s) ? s.substring(0,4)+'-'+s.substring(4,6)+'-'+s.substring(6,8) : s; }
   /* 주민번호 : 앞 6자리만 — 나머지는 가린다 (화면·복사·엑셀·출력 모두) */
@@ -226,7 +233,7 @@
     var g = grid();
     el('lxHospCd').textContent = h || '-';
     el('lxHospCd').classList.toggle('empty', !h);
-    el('lxHospNm').textContent = h ? String(getCookie('s_hospnm')||'').trim() : '-';
+    el('lxHospNm').textContent = h ? hospNmCookie() : '-';
     el('lxWarn').style.display = h ? 'none' : '';
     if (!h){ g.clear().draw(); el('lxCount').textContent = ''; return; }
     post(API.list, { hospCd: h }).then(function(j){
