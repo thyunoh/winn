@@ -1756,10 +1756,15 @@ public class UserController extends BaseController {
     @SuppressWarnings("unchecked")
     @RequestMapping(value = "/CellsaveExcelData.do", method = RequestMethod.POST)
     @ResponseBody
-    public Map<String, Object> CellsaveExcelData(@RequestBody Map<String, Object> request) {
+    public Map<String, Object> CellsaveExcelData(@RequestBody Map<String, Object> request, HttpServletRequest httpReq) {
         Map<String, Object> result = new HashMap<>();
         try {
-            String hospCd = (String) request.get("hospCd");
+            String hospCd = scopeHospCd(httpReq, (String) request.get("hospCd"));
+            if (hospCd == null) {
+                result.put("success", false);
+                result.put("message", "로그인한 병원의 자료만 저장할 수 있습니다.");
+                return result;
+            }
             List<Map<String, Object>> rows = (List<Map<String, Object>>) request.get("data");
             List<LicnumDTO> dtoList = new ArrayList<>();
 
@@ -1899,7 +1904,10 @@ public class UserController extends BaseController {
 				
 				dto.setFindData(dto.getFindData());
 			
-				List<LicnumDTO> LicNumList = svc.getLicNumList(dto);
+				String hc = scopeHospCd(request, dto.getHospCd());
+					if (hc == null) return null;
+					dto.setHospCd(hc);
+					List<LicnumDTO> LicNumList = svc.getLicNumList(dto);
 				
 				System.out.println("인력신고등록-java size " + LicNumList.size());
 				
@@ -1918,8 +1926,35 @@ public class UserController extends BaseController {
 			return null;
 		}
 	}
+	/** 병원 소속 결정: 기준은 로그인 병원(s_hospid). 위너넷(s_wnn_yn=Y)만 요청값으로 다른 병원을 고를 수 있고, 일반 병원이 남의 기호를 보내면 null(거부). */
+	private String scopeHospCd(HttpServletRequest request, String requested) {
+		Map<String, String> ck = ClientInfo.getCookie(request);
+		String login = ck.get("s_hospid") == null ? "" : ck.get("s_hospid").trim();
+		String wnn   = ck.get("s_wnn_yn") == null ? "N" : ck.get("s_wnn_yn").trim();
+		if (login.isEmpty()) return null;
+		String req = requested == null ? "" : requested.trim();
+		if ("Y".equals(wnn)) return req.isEmpty() ? login : req;
+		if (req.isEmpty() || req.equals(login)) return login;
+		return null;
+	}
+
+	/** 일괄 저장·삭제 전 병원 소속을 모두 확인. 한 건이라도 다른 병원이면 403 으로 전체를 거부. */
+	private ResponseEntity<String> scopeAll(HttpServletRequest request, List<LicnumDTO> data) {
+		for (LicnumDTO dto : data) {
+			String hc = scopeHospCd(request, dto.getHospCd());
+			String kc = dto.getKeyhospCd() == null ? null : scopeHospCd(request, dto.getKeyhospCd());
+			if (hc == null || (dto.getKeyhospCd() != null && kc == null)) {
+				return ResponseEntity.status(403).body("다른 병원의 인력 자료는 변경할 수 없습니다.");
+			}
+			dto.setHospCd(hc);
+			if (dto.getKeyhospCd() != null) dto.setKeyhospCd(kc);
+		}
+		return null;
+	}
 	@RequestMapping(value="/licnumInsert.do", method = RequestMethod.POST)
-    public ResponseEntity<String> licnumInsert(@RequestBody List<LicnumDTO> data) {
+    public ResponseEntity<String> licnumInsert(@RequestBody List<LicnumDTO> data, HttpServletRequest request) {
+		ResponseEntity<String> denied = scopeAll(request, data);
+		if (denied != null) return denied;
 		
 		System.out.println("Insert 시작했음");
 		String returnValue = "OK";
@@ -1945,7 +1980,9 @@ public class UserController extends BaseController {
         }
 	}
 	@RequestMapping(value="/licnumUpdate.do", method = RequestMethod.POST)
-    public ResponseEntity<String> licnumUpdate(@RequestBody List<LicnumDTO> data) {
+    public ResponseEntity<String> licnumUpdate(@RequestBody List<LicnumDTO> data, HttpServletRequest request) {
+		ResponseEntity<String> denied = scopeAll(request, data);
+		if (denied != null) return denied;
 	
 		System.out.println("Update 시작했음");
 		String returnValue = "OK";
@@ -1970,7 +2007,9 @@ public class UserController extends BaseController {
         }
 	}
 	@RequestMapping(value="/licnumDelete.do", method = RequestMethod.POST)
-    public ResponseEntity<String> licnumDelete(@RequestBody List<LicnumDTO> data) {
+    public ResponseEntity<String> licnumDelete(@RequestBody List<LicnumDTO> data, HttpServletRequest request) {
+		ResponseEntity<String> denied = scopeAll(request, data);
+		if (denied != null) return denied;
 		
 		System.out.println("Delete 시작했음");
 		String returnValue = "OK";
@@ -2005,7 +2044,8 @@ public class UserController extends BaseController {
 	    Map<String, Object> result = new HashMap<>();
 	    
 	    try {
-	        if (dto.getHospCd() != null && !dto.getHospCd().trim().isEmpty()) {
+	        dto.setHospCd(scopeHospCd(request, dto.getHospCd()));
+		    if (dto.getHospCd() != null && !dto.getHospCd().trim().isEmpty()) {
         	
 	        	svc.inserthospemp_Licnum(dto); // 저장 처리
 

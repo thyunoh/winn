@@ -188,7 +188,8 @@
     for (var i=0;i<5;i++) h += '<option value="'+(y-i)+'">'+(y-i)+'년</option>';
     el('usYear').innerHTML=h;
     var m='<option value="">전체 월</option>';
-    for (var k=1;k<=12;k++){ var v=(k<10?'0':'')+k; m += '<option value="'+v+'">'+v+'월</option>'; }
+    var cm = new Date().getMonth()+1;          /* 기본 = 이번 달 (요청 2026-12-04 "전체월 말고 해당월 기본") */
+    for (var k=1;k<=12;k++){ var v=(k<10?'0':'')+k; m += '<option value="'+v+'"'+(k===cm?' selected':'')+'>'+v+'월</option>'; }
     el('usMonth').innerHTML=m;
   })();
 
