@@ -226,7 +226,7 @@
     var g = grid();
     el('lxHospCd').textContent = h || '-';
     el('lxHospCd').classList.toggle('empty', !h);
-    el('lxHospNm').textContent = h ? '' : '-';
+    el('lxHospNm').textContent = h ? String(getCookie('s_hospnm')||'').trim() : '-';
     el('lxWarn').style.display = h ? 'none' : '';
     if (!h){ g.clear().draw(); el('lxCount').textContent = ''; return; }
     post(API.list, { hospCd: h }).then(function(j){
