@@ -23,6 +23,26 @@
   #hang_tableName tbody tr {
     height: 25px;
   }
+  /* 2026-12-07 화면 정리
+     · 칸보다 긴 글자가 옆 칸 위로 겹쳐 보였다 → 칸 안에서 '…' 로 자른다. */
+  #ch_tableName td, #my_tableName td, #dise_tableName td, #jin_tableName td {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  /* · 청구기본정보 탭 3단 너비 : 25% / 33% / 42% → 34% / 27% / 39%
+       왼쪽 수진자 목록이 좁아 총진료비·청구액·본인액이 가로 스크롤 뒤로 숨었다. 가운데(진단·항목합계)는 여유가 있었다. */
+  #tab2 > .row > .col-left   { flex: 0 0 34%; max-width: 34%; }   /* 30→34%: 청구액까지 보이게 (2026-12-07) */
+  #tab2 > .row > .col-middle { flex: 0 0 27%; max-width: 27%; }
+  #tab2 > .row > .col-right  { flex: 0 0 39%; max-width: 39%; }
+  /* · 특정내역 표는 머리글이 없어 무슨 표인지 알 수 없었다 → 제목줄 */
+  .chg-panel-title {
+    font-weight: 700; color: #20303a; padding: 3px 6px; margin: 2px 0;
+    border-left: 3px solid #5a7cff; background: #f3f6fb;
+  }
+  /* · 수진자 목록 금액 칸(총진료비·청구액·본인액) — 숫자끼리 붙어 '1,111,2901,086,4' 처럼 보였다 → 칸 너비 확보 + 오른쪽 여백 */
+  #my_tableName td.amt-col, #my_tableName th.amt-col {
+    min-width: 85px; padding-right: 8px !important; padding-left: 6px !important;
+    text-overflow: clip;
+  }
 </style>
 <!-- ============================================================== -->
 <!-- Main Form start -->
@@ -79,14 +99,14 @@
               <div class="tab-pane fade" id="tab2" role="tabpanel">
                 <div class="row">
                   <!-- 🔵 새 좌측 영역 (약 2/12) -->
-                  <div class="col-md-3">
+                  <div class="col-md-3 col-left">
 	                   <div class="card-body" style="padding: 2px 10px;">
 	                    <table id="my_tableName" class="display nowrap stripe hover cell-border order-column responsive" style="width: 100%;"></table>
 	                  </div>
                   </div>
 
                   <!-- 진단명/행위료 합계 -->
-                  <div class="col-md-4">
+                  <div class="col-md-4 col-middle">
                     <div class="card mt-0">
                       <div class="card-body" style="padding: 2px 4px;">
                         <table 
@@ -111,6 +131,7 @@
 
                     <div class="card mt-0">
                       <div class="card-body" style="padding: 2px 4px;">
+                        <div class="chg-panel-title">특정내역</div>
                         <table id="spc_tableName" class="display nowrap stripe hover cell-border order-column responsive" style="width: 100%;">
                         </table>
                       </div>
@@ -118,7 +139,7 @@
                   </div>
 
                   <!-- 진료내역  -->
-                  <div class="col-md-5">
+                  <div class="col-md-5 col-right">
                     <div class="card mt-0">
                       <div class="card-body" style="padding: 2px 4px;">
                         <table id="jin_tableName" class="display nowrap stripe hover cell-border order-column responsive" style="width: 100%;"></table>
@@ -220,7 +241,7 @@
 		var btm_Scroll = true;   		// 하단 scroll여부 - scrollX
 		var auto_Width = true;   		// 열 너비 자동 계산 - autoWidth
 		var page_Hight = 600;// 650;    		// Page 길이보다 Data가 많으면 자동 scroll - scrollY
-		var p_Collapse = false;  		// Page 길이까지 auto size - scrollCollapse
+		var p_Collapse = true;  		// Page 길이까지 auto size - scrollCollapse (2026-12-07: 건수가 적을 때 아래 빈 공간 제거 — 많으면 600px 안에서 스크롤)
 		
 		var datWaiting = true;   		// Data 가져오는 동안 대기상태 Waiting 표시 여부
 		var page_Navig = false;   		// 페이지 네비게이션 표시여부 
@@ -271,8 +292,8 @@
 	        				    }
 	        				},
 	        				{ data: 'cformName',     visible: true,  className: 'dt-body-left'    , width: '300px',  },
-	        				{ data: 'treatName',     visible: true,  className: 'dt-body-left'    , width: '100px',  },
-	        				{ data: 'insurType',     visible: true,  className: 'dt-body-center'  , width: '100px',  },	   
+	        				{ data: 'treatName',     visible: true,  className: 'dt-body-left'    , width: '190px',  },
+	        				{ data: 'insurType',     visible: true,  className: 'dt-body-center'  , width: '170px',  },	   
 	        				{ data: 'caseCnt',       visible: true,  className: 'dt-body-right'   , width: '100px',  },	
 	        				{ data: 'totAmt',        visible: true,  className: 'dt-body-right'   , width: '100px',  },	
 	        				{ data: 'claimAmt',      visible: true,  className: 'dt-body-right'   , width: '100px',  },		        				
@@ -1355,9 +1376,9 @@
 			                 	}
 			            },
 		            	{ title: "입원일자",      data:  "firstAdmt_one" ,     width: '50px' ,   className: "text-center" },
-		            	{ title: "총진료비",      data:  "medAmt_one"    ,     width: '50px' ,   className: "text-right"},
-		            	{ title: "청구액",       data:  "claimAmt_one"  ,     width: '50px' ,   className: "text-center"},
-		            	{ title: "본인액",       data:  "selfAmt_one"   ,     width: '50px' ,   className: "text-center"},
+		            	{ title: "총진료비",      data:  "medAmt_one"    ,     width: '85px' ,   className: "text-right amt-col"},
+		            	{ title: "청구액",       data:  "claimAmt_one"  ,     width: '85px' ,   className: "text-right amt-col"},
+		            	{ title: "본인액",       data:  "selfAmt_one"   ,     width: '80px' ,   className: "text-right amt-col"},
 		            	{ title: "공상구분",      data:  "accType_one"   ,     width: '50px' ,   className: "text-center"}	
 		            ],
 		            ajax: myoungLoad,   
@@ -1431,7 +1452,7 @@
 	       //특정내역
 		var spc_tableName  = document.getElementById('spc_tableName');
 		var spc_dataTable  = new DataTable();
-		sp_dataTable.clear();
+		spc_dataTable.clear();	// 2026-12-07: sp_dataTable(없는 변수) → spc_dataTable — 이 줄에서 스크립트 오류로 아래 코드가 멈췄다
 		//	
 		function initspcResultsTable() {
 		  if (!$.fn.DataTable.isDataTable('#' + spc_tableName.id)) {
@@ -1443,7 +1464,7 @@
 		            lengthChange:  false, // 페이지당 개수 변경 옵션 제거
 		            info:          false,
 		            paging:        false, // 페이징 제거
-		            scrollY     : "50px", // 세로 스크롤 추가
+		            scrollY     : "150px", // 세로 스크롤 — 50→150px (2026-12-07 "하단 영역확대": 2줄만 보였다)
 		            fixedHeader: true, // 헤더 고정
 	    			search: {
 	    	            return:  false,          	            
@@ -1551,6 +1572,36 @@
 		        return transformedData;
 		    });
 		}
+
+		/* ===== 청구기본정보 탭 — 좌(수진자)·우(진료내역) 표 아래선을 가운데 열(특정내역) 아래선에 맞춘다 (2026-12-07) =====
+		     좌우 표는 650px 고정이라 가운데 열보다 짧아 아래에 빈 공간이 남았다.
+		     px 를 손으로 정하지 않고 **가운데 열 마지막 카드의 실제 아래선**과의 차이만큼 좌우 스크롤영역을 늘리고 줄인다.
+		     탭이 숨겨져 있으면(크기 0) 건너뛰고, 탭을 열 때·표를 다시 그릴 때·창 크기가 바뀔 때 다시 맞춘다. */
+		function chg_syncHeight() {
+		    var mid = document.querySelector('#tab2 .col-middle');
+		    if (!mid || mid.offsetParent === null) return;                 // 탭이 안 보이면 계산 불가
+		    var last = mid.lastElementChild;
+		    while (last && last.offsetHeight === 0) last = last.previousElementSibling;
+		    if (!last) return;
+		    var target = last.getBoundingClientRect().bottom;
+		    ['.col-left', '.col-right'].forEach(function (sel) {
+		        var col  = document.querySelector('#tab2 ' + sel);
+		        var body = col && col.querySelector('.dt-scroll-body');
+		        var cont = col && col.querySelector('.dt-container');
+		        if (!body || !cont) return;
+		        var gap = target - cont.getBoundingClientRect().bottom;
+		        if (Math.abs(gap) < 2) return;                              // 이미 맞으면 그대로
+		        var h = Math.max(200, Math.round(body.getBoundingClientRect().height + gap));
+		        body.style.setProperty('height', h + 'px', 'important');
+		        body.style.setProperty('max-height', h + 'px', 'important');
+		    });
+		}
+		$(document).on('draw.dt', function () { setTimeout(chg_syncHeight, 0); });
+		$(window).on('resize', function () { setTimeout(chg_syncHeight, 100); });
+		$(document).on('shown.bs.tab', '#tab2-tab', function () { setTimeout(chg_syncHeight, 50); });
+		document.addEventListener('shown.bs.tab', function (e) {           // Bootstrap 5(바닐라) 이벤트도 받는다
+		    if (e.target && e.target.id === 'tab2-tab') setTimeout(chg_syncHeight, 50);
+		});
 	</script>
 <!-- ============================================================== -->
 <!-- 기타 정보 End -->

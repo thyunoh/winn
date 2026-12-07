@@ -11,6 +11,28 @@
 
     <!-- DataTables CSS -->
     <style>
+    /* 위/아래 영역 높이 조절 막대 */
+    .v-splitter {
+        height: 14px;
+        margin: -12px 0 8px 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: row-resize;
+        color: #8a94a6;
+        user-select: none;
+        position: relative;
+        z-index: 2;
+    }
+    .v-splitter i {
+        background: #e9edf3;
+        border: 1px solid #d3d9e2;
+        border-radius: 8px;
+        padding: 1px 18px;
+        font-size: 12px;
+    }
+    .v-splitter:hover i, .v-splitter.dragging i { background: #5a7cff; border-color: #5a7cff; color: #fff; }
+    body.v-resizing, body.v-resizing * { cursor: row-resize !important; user-select: none !important; }
     </style>
 		<!-- ============================================================== -->
         <!-- Main Form start -->
@@ -26,7 +48,7 @@
                             <div class="card-body">  
 	                            <div class="form-row mb-2">
  		                            <div class="col-1 col-lg-1"> 
- 			                         <input id="hospCd1" name="hospCd1" type="text" readonly class="form-control is-invalid text-left" required placeholder="">
+ 			                         <input id="hospCd1" name="hospCd1" type="text" readonly class="form-control text-center" placeholder="전체 병원" title="조회 요양기관 (비어 있으면 전체)">
 			                        </div> 
                                     <div class="col-sm-4">
                                         <div class="input-group">
@@ -56,16 +78,21 @@
 								</div>
                             </div>
                         </div>
+						<!-- 위/아래 영역 높이 조절 막대 (드래그: 조절, 더블클릭: 기본값) -->
+						<div id="vSplitter" class="v-splitter" title="위아래로 끌어서 높이 조절 (더블클릭: 기본값)">
+						    <i class="fas fa-grip-lines"></i>
+						</div>
 						<div class="container-fluid px-1"> <!-- 기존 container 대신 fluid 사용 -->
 						    <div class="row">
 						        <div class="col-12">
 						            <div class="card">
 						                <div class="card-body">
 						                    <div class="form-row mb-2">
-												<div class="col-1 d-flex justify-content-center align-items-center">
-												    <div class="border p-2 rounded w-100 text-center">
+												<div class="col-12 d-flex align-items-center">
+												    <div class="border px-3 py-2 rounded text-center">
 												        <h6 class="mb-0 fw-bold text-dark">계약정보</h6>
 												    </div>
+												    <span id="hpTitle" class="ml-3 text-muted">위 목록에서 사용자를 선택하면 해당 병원의 계약정보가 표시됩니다.</span>
 												</div>
 						                        <div class="col-12 mt-3">
 						                            <div style="width: 100%;">
@@ -311,7 +338,7 @@
 		var gridColums = [];
 		var btm_Scroll = true;   		// 하단 scroll여부 - scrollX
 		var auto_Width = true;   		// 열 너비 자동 계산 - autoWidth
-		var page_Hight = 250;    		// Page 길이보다 Data가 많으면 자동 scroll - scrollY
+		var page_Hight = '42vh'; 		// Page 길이보다 Data가 많으면 자동 scroll - scrollY (화면 높이에 맞춤)
 		var p_Collapse = false;  		// Page 길이까지 auto size - scrollCollapse
 		
 		var datWaiting = true;   		// Data 가져오는 동안 대기상태 Waiting 표시 여부
@@ -817,7 +844,11 @@
 			    /* row data선택 후 value set start */
 			    dataTable.on('click', 'tbody tr', function() {
 				    edit_Data = dataTable.row(this).data();
-				});	    
+				    // 선택한 사용자의 병원 계약정보 표시
+				    if (edit_Data && edit_Data.hospCd) {
+				        hpLoadHosp(edit_Data.hospCd, edit_Data.hospNm);
+				    }
+				});
 			    /* 싱글 선택 start */
 			    if (row_Select) {
 				    dataTable.on('click', 'tbody tr', (e) => {
@@ -1684,7 +1715,7 @@
 				findValues.push({ id: "hospCd1", val: s_hospcd,  chk: false  });
 				$("#hospCd1").val(s_hospcd);
 				triggerFind();
-				hpontLoad();
+				hpLoadHosp(s_hospcd, '');
 		    }
 		}, 1000); // 1초마다 체크 (너무 짧으면 3000ms로 늘려도 됨)
 		// 강제로 실행하고 싶을 때 사용할 함수
@@ -1695,6 +1726,7 @@
 	    document.addEventListener("DOMContentLoaded", function() {
 	        applyAuthControl();
 	        initHpResultsTable() ;
+	        if ($("#hospCd1").val()) $('#hpTitle').text($("#hospCd1").val());
 	    });
 	    var hp_dataTable  = new DataTable();
 		hp_dataTable.clear();
@@ -1767,10 +1799,20 @@
 				    }	
 			    }
 			}
+			// 계약정보 조회 대상 병원 (목록에서 선택한 병원 우선, 없으면 상단 요양기관)
+			var hpSelHospCd = '';
+			function hpLoadHosp(hospCd, hospNm) {
+			    if (hpSelHospCd === hospCd && hospNm !== '') return;   // 같은 병원 재클릭 시 재조회 안 함
+			    hpSelHospCd = hospCd || '';
+			    $('#hpTitle').text(hpSelHospCd ? (hospNm ? hospNm + ' (' + hpSelHospCd + ')' : hpSelHospCd) : '위 목록에서 사용자를 선택하면 해당 병원의 계약정보가 표시됩니다.');
+			    if ($.fn.DataTable.isDataTable('#' + hp_tableName.id)) {
+			        hp_dataTable.ajax.reload();
+			    }
+			}
 			function hpontLoad(data, callback, settings) {
 			    const hospElem = document.getElementById('hospCd1');
-			    const hospCd1 = hospElem ? hospElem.value : '';
-	
+			    const hospCd1 = hpSelHospCd || (hospElem ? hospElem.value : '');
+
 			    if (hospCd1) {
 			        $.ajax({
 			            url: "/user/gethospContList.do",
@@ -1797,6 +1839,78 @@
 			        callback({ data: [] }); // hospCd1이 없을 경우도 처리
 			    }
 			}
+
+			// ===== 위/아래 영역 높이 조절 막대 =====
+			(function ($) {
+			    var SPLIT_KEY = 'usercd_split_v1';
+			    var TOP_MIN = 120, BOTTOM_MIN = 60;
+
+			    function scrollBody(tableId) {
+			        return $('#' + tableId).closest('.dt-scroll, .dataTables_scroll')
+			                               .find('.dt-scroll-body, .dataTables_scrollBody').first();
+			    }
+			    function setH($b, h) { if ($b.length) $b.css({ height: h + 'px', maxHeight: h + 'px' }); }
+			    function defaults() {
+			        return { top: Math.round(window.innerHeight * 0.42), bottom: 150 };
+			    }
+			    function saved() {
+			        try { return JSON.parse(localStorage.getItem(SPLIT_KEY)) || null; } catch (e) { return null; }
+			    }
+			    function apply(sizes) {
+			        setH(scrollBody(tableName.id), sizes.top);
+			        setH(scrollBody(hp_tableName.id), sizes.bottom);
+			    }
+
+			    // 표가 처음 그려질 때 저장된 높이 적용
+			    $(document).on('init.dt', function (e, settings) {
+			        var s = saved();
+			        if (!s) return;
+			        var id = settings.nTable && settings.nTable.id;
+			        if (id === tableName.id)    setH(scrollBody(id), s.top);
+			        if (id === hp_tableName.id) setH(scrollBody(id), s.bottom);
+			    });
+
+			    $(function () {
+			        var $bar = $('#vSplitter');
+			        var startY = 0, startTop = 0, startBottom = 0, dragging = false;
+
+			        $bar.on('mousedown', function (e) {
+			            var $t = scrollBody(tableName.id), $b = scrollBody(hp_tableName.id);
+			            if (!$t.length) return;              // 위 목록이 아직 없으면 무시
+			            dragging = true;
+			            startY = e.pageY;
+			            startTop = $t.outerHeight();
+			            startBottom = $b.length ? $b.outerHeight() : 150;
+			            $bar.addClass('dragging');
+			            $('body').addClass('v-resizing');
+			            e.preventDefault();
+			        });
+			        $(document).on('mousemove', function (e) {
+			            if (!dragging) return;
+			            var dy = e.pageY - startY;
+			            var top = Math.max(TOP_MIN, startTop + dy);
+			            var bottom = Math.max(BOTTOM_MIN, startBottom - (top - startTop));
+			            apply({ top: top, bottom: bottom });
+			        });
+			        $(document).on('mouseup', function () {
+			            if (!dragging) return;
+			            dragging = false;
+			            $bar.removeClass('dragging');
+			            $('body').removeClass('v-resizing');
+			            try {
+			                localStorage.setItem(SPLIT_KEY, JSON.stringify({
+			                    top: scrollBody(tableName.id).outerHeight(),
+			                    bottom: scrollBody(hp_tableName.id).outerHeight()
+			                }));
+			            } catch (e) {}
+			        });
+			        // 더블클릭: 기본 높이로 되돌림
+			        $bar.on('dblclick', function () {
+			            try { localStorage.removeItem(SPLIT_KEY); } catch (e) {}
+			            apply(defaults());
+			        });
+			    });
+			})(jQuery);
 
 		</script>
 		<!-- ============================================================== -->

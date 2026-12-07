@@ -332,7 +332,7 @@
       var gridColums = [];
       var btm_Scroll = true;         // 하단 scroll여부 - scrollX
       var auto_Width = true;         // 열 너비 자동 계산 - autoWidth
-      var page_Hight = 700;          // Page 길이보다 Data가 많으면 자동 scroll - scrollY
+      var page_Hight = 'calc(100vh - 290px)'; // 700 → 화면 높이에 맞춤 (하단 빈공간 채움)          // Page 길이보다 Data가 많으면 자동 scroll - scrollY
       var p_Collapse = false;        // Page 길이까지 auto size - scrollCollapse
       
       var datWaiting = true;         // Data 가져오는 동안 대기상태 Waiting 표시 여부
@@ -1596,7 +1596,7 @@
                    lengthChange: true,
                    info:         false,
                    paging:       false,
-                   scrollY:      "700px",
+                   scrollY:      'calc(100vh - 290px)', // 700px → 화면 높이에 맞춤
                    fixedHeader:  true,
                    search: {
                        return:   false,

@@ -190,7 +190,7 @@
                     <!-- ============================================================== -->
                     <!-- data table start -->
                     <!-- ============================================================== -->
-                    <div class="col-xl-12 col-lg-12 col-md-12 col-sm-12 col-12" style="display:flex; justify-content:center;">
+                    <div class="col-xl-12 col-lg-12 col-md-12 col-sm-12 col-12" style="display:flex; justify-content:center; padding-left:4px; padding-right:4px;"><%-- 좌우 여백 15→4px (2026-12-07: 화면 좌우 빈 공간 축소) --%>
                         <div class="asq-popup-card" style="border: 1px solid #ccc; width:100%;">
                             <!-- 타이틀 -->
                             <h2 class="asq-title" style="font-size:20px; font-weight:800; color:#000;  margin:0; padding:16px 28px; border-bottom:1px solid #b0c4d8;">

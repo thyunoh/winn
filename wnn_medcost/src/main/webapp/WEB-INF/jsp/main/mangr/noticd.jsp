@@ -146,6 +146,8 @@
     margin-left: .3em;
     vertical-align: middle;
 }
+/* 공지제목/내용: 글자수로 자르지 않고 컬럼 폭만큼 표시 후 ... */
+#tableName td.txt-ellip { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:0; }
 </style>
 <!-- ============================================================== -->
 <!-- Main Form start -->
@@ -404,8 +406,8 @@
 		<!-- ============================================================== -->
 		var gridColums = [];
 		var btm_Scroll = true;   		// 하단 scroll여부 - scrollX
-		var auto_Width = true;   		// 열 너비 자동 계산 - autoWidth
-		var page_Hight = 650;    		// Page 길이보다 Data가 많으면 자동 scroll - scrollY
+		var auto_Width = false;  // 지정한 열 너비(제목 28% / 내용 40%) 그대로 사용   		// 열 너비 자동 계산 - autoWidth
+		var page_Hight = 'calc(100vh - 290px)'; // 650 → 화면 높이에 맞춤 (2026-12-07 "하단공간 채워"): 모니터가 커도 아래가 비지 않는다
 		var p_Collapse = false;  		// Page 길이까지 auto size - scrollCollapse
 		
 		var datWaiting = true;   		// Data 가져오는 동안 대기상태 Waiting 표시 여부
@@ -439,8 +441,8 @@
 	        				{ data: 'notiSeq',      visible: false, className: 'dt-body-center', width: '100px',   name: 'keynotiSeq', primaryKey: true },
 	        				{ data: 'fileGb',       visible: false, className: 'dt-body-center', width: '100px',   name: 'keyfileGb', primaryKey: true },
 	        				{ data: 'subCodeNm',    visible: true,  className: 'dt-body-left'  , width: '100px',  },
-	        				{ data: 'notiTitle',    visible: true,  className: 'dt-body-left'  , width: '500px',  },
-	        				{ data: 'notiContent',  visible: true,  className: 'dt-body-left'  , width: '500px',
+	        				{ data: 'notiTitle',    visible: true,  className: 'dt-body-left txt-ellip', width: '28%',  },
+	        				{ data: 'notiContent',  visible: true,  className: 'dt-body-left txt-ellip', width: '40%',
 	        					  render: function (data, type, row) {
 	        					    if (type === 'display') {
 	        					      var text = $('<div>').html(data).text(); // HTML 태그 제거
@@ -497,7 +499,7 @@
 		var showSortNo = ['updDttm'];                   
 		// Columns 숨김 columnsSet -> visible로 대체함 hideColums 보다 먼제 처리됨 ( visible를 선언하지 않으면 hideColums컬럼 적용됨 )	
 		var hideColums = [notiSeq];             // 없으면 []; 일부 컬럼 숨길때		
-		var txt_Markln = 20;                       				 // 컬럼의 글자수가 설정값보다 크면, 다음은 ...로 표시함
+		var txt_Markln = 300;                       				 // 컬럼의 글자수가 설정값보다 크면, 다음은 ...로 표시함
 		// 글자수 제한표시를 일부만 할 때 개별 id, ** 전체 적용은 '_all'하면 됩니다. ** 전체 적용 안함은 []
 		var markColums = ['notiTitle','notiContent'];
 		var mousePoint = 'pointer';                				 // row 선택시 Mouse모양

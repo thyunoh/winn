@@ -18,6 +18,7 @@
 
 
   <div class="dashboard-wrapper">
+<style>/* 진료실적통계: 화면 높이에 맞춰 하단까지 채움 */ .container_tong{min-height:calc(100vh - 90px);} .container_tong .chart-box{height:max(550px, calc(100vh - 520px));}</style>
   <div class="container_tong">
     <h3>전문의별 건당진료비</h3>
     <div class="filter-box">
@@ -72,8 +73,8 @@
 		<button id="pdfBtn" class="btn btn-outline-primary text-black btn-sm" onclick="downloadPDF()">
 		  <i class="fas fa-file-pdf"></i> PDF출력
 		</button>
- 	<div id="loadingSpinner" style="display:none; text-align:center; margin-top:2px;">
-	  <img src="/images/winct/loading.gif" alt="로딩 이미지 테스트">
+ 	<div id="loadingSpinner" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); z-index:3000; text-align:center; pointer-events:none;"><!-- 화면 중앙 오버레이: 차트/표를 밀어내지 않음 -->
+	  <style>#loadingSpinner .wl-card{background:#fff;border-radius:14px;box-shadow:0 8px 28px rgba(30,60,120,.18);padding:22px 34px 18px;min-width:240px;text-align:center;}#loadingSpinner .wl-ring{width:46px;height:46px;margin:0 auto 12px;border-radius:50%;border:5px solid #e3ecfb;border-top-color:#2a7de1;border-right-color:#2a7de1;animation:wlSpin .8s linear infinite;}#loadingSpinner .wl-txt{font-size:14px;font-weight:600;color:#2b3a55;margin-bottom:10px;}#loadingSpinner .wl-bar{position:relative;height:4px;border-radius:2px;background:#e3ecfb;overflow:hidden;}#loadingSpinner .wl-bar span{position:absolute;top:0;left:-40%;width:40%;height:100%;border-radius:2px;background:linear-gradient(90deg,#5aa2f0,#2a7de1);animation:wlBar 1.1s ease-in-out infinite;}@keyframes wlSpin{to{transform:rotate(360deg);}}@keyframes wlBar{0%{left:-40%;}100%{left:100%;}}</style><div class="wl-card"><div class="wl-ring"></div><div class="wl-txt">데이터를 불러오는 중입니다...</div><div class="wl-bar"><span></span></div></div>
 	</div>
     </div>  
         <!-- 차트 영역 -->

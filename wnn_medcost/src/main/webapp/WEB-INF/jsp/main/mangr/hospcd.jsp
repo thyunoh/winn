@@ -136,6 +136,19 @@
         한 줄만 있어도 잘리지 않는 최소선이니 이보다 더 줄이지 말 것.
    ※ scrollY 값 자체는 남겨 둔다 — 지우면 DataTables 가 scroll 구조(머리글 고정)를 아예 안 만든다.
      이 CSS 가 그 인라인 높이를 덮으므로, 높이를 바꿀 때는 **여기 100px 만** 고치면 된다. */
+/* 위/아래 높이 조절 막대 (2026-12-07) — 사용자등록(usercd.jsp)과 같은 모양 */
+.v-splitter {
+	height: 14px; margin: -8px 15px 4px 15px;
+	display: flex; align-items: center; justify-content: center;
+	cursor: row-resize; color: #8a94a6; user-select: none; position: relative; z-index: 2;
+}
+.v-splitter i {
+	background: #e9edf3; border: 1px solid #d3d9e2; border-radius: 8px;
+	padding: 1px 18px; font-size: 12px;
+}
+.v-splitter:hover i, .v-splitter.dragging i { background: #5a7cff; border-color: #5a7cff; color: #fff; }
+body.v-resizing, body.v-resizing * { cursor: row-resize !important; user-select: none !important; }
+
 .bottom-section .dt-length { display: none; }
 .bottom-section .dt-scroll-body {
 	height: 100px !important;
@@ -222,6 +235,10 @@
 			<!-- data table end   -->
 			<!-- ============================================================== -->
 		</div>
+	</div>
+	<%-- 위(병원목록)/아래(계약·사용자·이메일) 높이 조절 막대 — 드래그: 조절, 더블클릭: 기본값 (2026-12-07 요청) --%>
+	<div id="vSplitter" class="v-splitter" title="위아래로 끌어서 높이 조절 (더블클릭: 기본값)">
+		<i class="fas fa-grip-lines"></i>
 	</div>
 	<!-- Bottom Section - Moved Inside dashboard-content -->
 	<div class="bottom-section mt-0">
@@ -4302,6 +4319,68 @@
 	/* 세 그리드 중 어느 것이든 다시 그려지면(행 클릭·조회) 높이를 다시 맞춘다 */
 	$(document).on('draw.dt', function(){ setTimeout(he_syncHeight, 0); });
 	$(window).on('resize', function(){ setTimeout(he_syncHeight, 100); });
+
+	/* ===== 위/아래 높이 조절 막대 (2026-12-07 요청) =====
+	     · 막대를 끌면 위 병원목록(tableName)이 늘어난 만큼 아래 오른쪽 표 2개(사용자·이메일)가 반씩 줄어든다.
+	       왼쪽 계약정보는 위의 he_syncHeight 가 오른쪽 아래선에 맞춰 따라온다.
+	     · 아래 표 높이는 CSS(.bottom-section .dt-scroll-body 100px !important)로 고정돼 있어
+	       인라인 'important' 로 덮어야 바뀐다.
+	     · 높이는 브라우저(localStorage)에 저장 — 다시 열어도 유지. 더블클릭하면 기본값(저장 삭제 후 새로고침 없이 복원). */
+	(function($){
+		var SPLIT_KEY = 'hospcd_split_v1';
+		var TOP_MIN = 120, BOT_MIN = 60;
+		function sb(id){ return $('#' + id).closest('.dt-scroll').find('.dt-scroll-body').first(); }
+		function setH($b, h){ if($b.length){ $b[0].style.setProperty('height', h + 'px', 'important'); $b[0].style.setProperty('max-height', h + 'px', 'important'); } }
+		function clrH($b){ if($b.length){ $b[0].style.removeProperty('height'); $b[0].style.removeProperty('max-height'); } }
+		function saved(){ try { return JSON.parse(localStorage.getItem(SPLIT_KEY)) || null; } catch(e){ return null; } }
+
+		// 표가 처음 만들어질 때 저장된 높이 적용
+		$(document).on('init.dt', function(e, settings){
+			var s = saved(); if(!s) return;
+			var id = settings.nTable && settings.nTable.id;
+			if(id === 'tableName')    setH(sb(id), s.top);
+			if(id === 'hu_tableName') setH(sb(id), s.hu);
+			if(id === 'he_tableName') setH(sb(id), s.he);
+			setTimeout(he_syncHeight, 0);
+		});
+
+		$(function(){
+			var $bar = $('#vSplitter'), drag = false, y0 = 0, t0 = 0, u0 = 0, e0 = 0;
+			$bar.on('mousedown', function(e){
+				var $t = sb('tableName'); if(!$t.length) return;
+				drag = true; y0 = e.pageY;
+				t0 = $t.outerHeight(); u0 = sb('hu_tableName').outerHeight() || 100; e0 = sb('he_tableName').outerHeight() || 100;
+				$bar.addClass('dragging'); $('body').addClass('v-resizing');
+				e.preventDefault();
+			});
+			$(document).on('mousemove', function(e){
+				if(!drag) return;
+				var top = Math.max(TOP_MIN, t0 + (e.pageY - y0));
+				var d = top - t0;                                   // 위가 늘어난 만큼
+				setH(sb('tableName'), top);
+				setH(sb('hu_tableName'), Math.max(BOT_MIN, Math.round(u0 - d / 2)));
+				setH(sb('he_tableName'), Math.max(BOT_MIN, Math.round(e0 - d / 2)));
+				he_syncHeight();
+			});
+			$(document).on('mouseup', function(){
+				if(!drag) return;
+				drag = false; $bar.removeClass('dragging'); $('body').removeClass('v-resizing');
+				try {
+					localStorage.setItem(SPLIT_KEY, JSON.stringify({
+						top: sb('tableName').outerHeight(), hu: sb('hu_tableName').outerHeight(), he: sb('he_tableName').outerHeight()
+					}));
+				} catch(e){}
+			});
+			// 더블클릭 → 기본 높이(위 page_Hight, 아래 CSS 100px)
+			$bar.on('dblclick', function(){
+				try { localStorage.removeItem(SPLIT_KEY); } catch(e){}
+				setH(sb('tableName'), page_Hight);
+				clrH(sb('hu_tableName')); clrH(sb('he_tableName'));
+				clrH($('.bottom-section .left-panel .dt-scroll-body').first());
+				setTimeout(he_syncHeight, 0);
+			});
+		});
+	})(jQuery);
 
 	/* 위 그리드 행 클릭 → 이 패널도 그 병원으로 바꾼다.
 	   ★document 에 위임한다 — 이 스크립트가 도는 시점에 tbody 가 아직 없을 수 있다(그리드는

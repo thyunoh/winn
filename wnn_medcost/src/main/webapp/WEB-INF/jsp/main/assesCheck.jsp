@@ -96,7 +96,7 @@
 	                    </div>
 
 	                    <div class="col-lg-7">
-		                    <div class="card" id="card_container" style="height: 880px; display: none;">
+		                    <div class="card" id="card_container" style="height: calc(100vh - 120px); min-height: 600px; display: none;">
 							    <div class="card-header11 d-flex justify-content-between align-items-top">
 							        
 							        <label id="lab_title" class="dsah_lab9"></label>
@@ -297,7 +297,7 @@ function fn_CreateData(flag) {
 	showButton = true;   		// Button (복사, 엑셀, 출력)) 표시여부
 	s_CheckBox = false;   		// CheckBox 표시 여부
 	s_AutoNums = false;   		// 자동순번 표시 여부
-	page_Hight = 690;
+	page_Hight = 'calc(100vh - 310px)'; // 690 → 화면 높이에 맞춤 (카드 높이 - 190px)
 	defaultCnt = 100;
 	colPadding = '0.2px';   	// 행 높이 간격 설정
 	

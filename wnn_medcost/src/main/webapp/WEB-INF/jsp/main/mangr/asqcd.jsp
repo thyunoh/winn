@@ -19,6 +19,7 @@
             border-radius: 12px;
             box-shadow: 0 4px 24px rgba(0,0,0,0.13);
             max-width: 100%;
+            width: 100%;            /* 2026-12-07: 폭 지정이 없어 열 너비 합만큼만 가운데 그려져 좌우가 비었다 → 화면 폭에 꽉 채움 */
             margin: 10px auto;
             padding: 0;
             overflow: hidden;
@@ -175,6 +176,8 @@
         div.dataTables_scrollHead table, div.dt-scroll-head table { margin-bottom: 0 !important; border-bottom: none !important; }
         div.dataTables_scrollBody table, div.dt-scroll-body table { margin-top: 0 !important; border-top: none !important; }
         div.dataTables_scrollHeadInner, div.dt-scroll-headInner { padding-right: 0 !important; }
+        /* 2026-12-07: 카드가 꽉 차면서 머리글·본문 표도 카드 폭에 맞춤 */
+        div.dt-scroll-headInner, div.dt-scroll-headInner > table, #tableName { width: 100% !important; }
         div.dataTables_scroll, div.dt-scroll { overflow: visible !important; }
 
         /* ===== 3. 우측 버튼 글자 진하게 ===== */
@@ -191,7 +194,7 @@
                     <!-- ============================================================== -->
                     <!-- data table start -->
                     <!-- ============================================================== -->
-                    <div class="col-xl-12 col-lg-12 col-md-12 col-sm-12 col-12" style="display:flex; justify-content:center;">
+                    <div class="col-xl-12 col-lg-12 col-md-12 col-sm-12 col-12" style="display:flex; justify-content:center; padding-left:4px; padding-right:4px;"><%-- 좌우 여백 15→4px (2026-12-07: 화면 좌우 빈 공간 축소) --%>
                         <div class="asq-popup-card">
                             <!-- 타이틀 -->
                             <h2 class="asq-title">1:1 문의목록</h2>
@@ -219,7 +222,7 @@
                             <!-- 테이블 영역 -->
                             <div class="asq-table-wrap">
                                 <div style="width: 100%;">
-                                    <table id="tableName" class="display nowrap stripe hover cell-border order-column responsive">
+                                    <table id="tableName" class="display nowrap stripe hover cell-border order-column responsive" style="width: 100%;">
                                     </table>
                                 </div>
                             </div>

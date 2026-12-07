@@ -11,6 +11,8 @@
 <link href="/css/winmc/style_comm.css?v=126"  rel="stylesheet">
     <!-- DataTables CSS -->
     <style>
+    /* 표를 카드 폭에 꽉 채운다 (2026-12-07) — DataTables 2.x 는 머리글을 따로 복제(dt-scroll-head)하므로 머리글 쪽도 100% */
+    #tableName, .dt-scroll-headInner, .dt-scroll-headInner > table { width: 100% !important; }
     </style>
 		<!-- ============================================================== -->
         <!-- Main Form start -->
@@ -42,7 +44,8 @@
                                     </div>
                                 </div>
 								<div style="width: 100%;">							    
-								    <table id="tableName" class="display nowrap stripe hover cell-border  order-column responsive">
+								    <%-- style="width:100%" (2026-12-07): 없으면 표가 열 너비 합(약 80%)만큼만 그려져 오른쪽이 비었다 --%>
+								    <table id="tableName" class="display nowrap stripe hover cell-border  order-column responsive" style="width: 100%;">
 								        
 								    </table>
 								</div>
@@ -191,8 +194,8 @@
 		<!-- ============================================================== -->
 		var gridColums = [];
 		var btm_Scroll = true;   		// 하단 scroll여부 - scrollX
-		var auto_Width = true;   		// 열 너비 자동 계산 - autoWidth
-		var page_Hight = 650;    		// Page 길이보다 Data가 많으면 자동 scroll - scrollY
+		var auto_Width = false;  		// 열 너비 자동 계산 - autoWidth (2026-12-07: true면 열 너비 합만큼만 그려져 표 오른쪽이 비었다)
+		var page_Hight = 'calc(100vh - 360px)'; // 650 → 화면 높이에 맞춤 (2026-12-07 "하단공간 채워"): 모니터가 커도 아래가 비지 않는다
 		var p_Collapse = false;  		// Page 길이까지 auto size - scrollCollapse
 		
 		var datWaiting = true;   		// Data 가져오는 동안 대기상태 Waiting 표시 여부
@@ -255,7 +258,7 @@
 		var showSortNo = ['joinDt','hospCd','hospNm'];                   
 		// Columns 숨김 columnsSet -> visible로 대체함 hideColums 보다 먼제 처리됨 ( visible를 선언하지 않으면 hideColums컬럼 적용됨 )	
 		var hideColums = [];             // 없으면 []; 일부 컬럼 숨길때		
-		var txt_Markln = 20;           	 // 컬럼의 글자수가 설정값보다 크면, 다음은 ...로 표시함
+		var txt_Markln = 30;           	 // 컬럼의 글자수가 설정값보다 크면, 다음은 ...로 표시함 (20→30, 2026-12-07: 표가 넓어져 이메일을 다 보이게)
 		// 글자수 제한표시를 일부만 할 때 개별 id, ** 전체 적용은 '_all'하면 됩니다. ** 전체 적용 안함은 []
 		var markColums = ['hospNm','email'];
 		var mousePoint = 'pointer';                				 // row 선택시 Mouse모양
