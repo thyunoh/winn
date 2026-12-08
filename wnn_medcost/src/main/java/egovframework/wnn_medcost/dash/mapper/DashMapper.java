@@ -26,4 +26,11 @@ public interface DashMapper {
 	List<Map<String, Object>> selDashContJoin();
 
 	List<Map<String, Object>> selDashRecent();
+
+	/* 자주 본 WinCheck 실무 Q&A — params.qnaDays (0 = 전체) */
+	List<Map<String, Object>> selDashQnaTop(Map<String, Object> params);
+
+	List<Map<String, Object>> selDashQnaCat(Map<String, Object> params);
+
+	Map<String, Object> selDashQnaSum(Map<String, Object> params);
 }

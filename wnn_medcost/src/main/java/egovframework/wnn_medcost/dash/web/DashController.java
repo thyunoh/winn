@@ -80,4 +80,38 @@ public class DashController {
 		}
 		return res;
 	}
+
+	/**
+	 * 자주 본 WinCheck 실무 Q&A — /dash/wnnQnaTop.do?days=0|90|30 (0 = 전체 기간)
+	 *   병원이 실제로 본 기록(TBL_QNA_LOG)만 센다. 위너넷·테스트 병원은 뺀다.
+	 */
+	@RequestMapping(value = "/wnnQnaTop.do")
+	@ResponseBody
+	public Map<String, Object> wnnQnaTop(HttpServletRequest request,
+			@RequestParam(value = "days", required = false, defaultValue = "0") String days) {
+
+		Map<String, Object> res = new LinkedHashMap<>();
+		if (!isWnnHome(request, dashMapper)) {
+			res.put("ok", false);
+			res.put("msg", "위너넷 관리자만 볼 수 있습니다.");
+			return res;
+		}
+		int d = 0;
+		try { d = Integer.parseInt(days.trim()); } catch (Exception ignore) { d = 0; }
+		if (d < 0 || d > 3650) d = 0;
+		Map<String, Object> p = new HashMap<>();
+		p.put("qnaDays", Integer.valueOf(d));
+		try {
+			res.put("days", d);
+			res.put("sum", dashMapper.selDashQnaSum(p));
+			res.put("top", dashMapper.selDashQnaTop(p));
+			res.put("cat", dashMapper.selDashQnaCat(p));
+			res.put("ok", true);
+		} catch (Exception ex) {
+			log.error(" 위너넷 대시보드 Q&A 조회 실패 days=" + d, ex);
+			res.put("ok", false);
+			res.put("msg", "Q&A 자료 조회 중 오류가 발생했습니다.");
+		}
+		return res;
+	}
 }

@@ -198,4 +198,64 @@
 		 LIMIT 15
 	</select>
 
+	<!-- ====================================================================
+	     자주 본 WinCheck 실무 Q&A (2026-12-08)
+	       · 근거 : TBL_QNA_LOG (질문/조회 1건 = 1행, 2026-08-04 부터 쌓임)
+	       · HIT_CNT 는 위너넷 내부 확인 클릭까지 섞여 있어 안 쓴다 — 병원이 실제로 본 것만 센다.
+	       · 위너넷(WINNER_YN='Y'·W1234567)·테스트 병원(11223344)·관리자 편집(ASK_TYPE='EDIT')은 뺀다.
+	       · qnaDays : 0 이면 전체 기간, 그 밖이면 최근 N 일
+	     ==================================================================== -->
+	<sql id="qnaLogExt">
+		  FROM TBL_QNA_LOG L
+		  LEFT JOIN TBL_HOSP_MST HM ON HM.HOSP_CD = UPPER(L.HOSP_CD) AND HM.ACTION_YN = 'Y'
+		 WHERE L.KB_ID IS NOT NULL
+		   AND L.ASK_TYPE <![CDATA[<>]]> 'EDIT'
+		   AND IFNULL(HM.WINNER_YN,'') <![CDATA[<>]]> 'Y'
+		   AND UPPER(IFNULL(L.HOSP_CD,'')) NOT IN ('W1234567','11223344','')
+		<if test="qnaDays != null and qnaDays > 0">
+		   AND L.REG_DTTM <![CDATA[>=]]> CURDATE() - INTERVAL #{qnaDays} DAY
+		</if>
+	</sql>
+
+	<!-- 많이 본 질문 TOP 10 -->
+	<select id="selDashQnaTop" parameterType="java.util.HashMap" resultType="java.util.HashMap">
+		SELECT K.KB_ID                                     AS kbId
+		     , IFNULL(NULLIF(K.SHORT_TITLE,''), K.TITLE)   AS title
+		     , IFNULL(C.CAT_NM, '기타')                    AS catNm
+		     , K.TOP_YN                                    AS topYn
+		     , G.viewCnt
+		     , G.hospCnt
+		     , G.lastDt
+		  FROM ( SELECT L.KB_ID
+		              , COUNT(*)                                   AS viewCnt
+		              , COUNT(DISTINCT UPPER(L.HOSP_CD))           AS hospCnt
+		              , DATE_FORMAT(MAX(L.REG_DTTM), '%Y-%m-%d')   AS lastDt
+		         <include refid="qnaLogExt"/>
+		          GROUP BY L.KB_ID ) G
+		  JOIN TBL_QNA_KB K ON K.KB_ID = G.KB_ID AND K.USE_YN = 'Y'
+		  LEFT JOIN TBL_QNA_CAT C ON C.CAT_ID = K.CAT_ID
+		 ORDER BY G.viewCnt DESC, G.hospCnt DESC, G.lastDt DESC
+		 LIMIT 10
+	</select>
+
+	<!-- 분류별 조회 -->
+	<select id="selDashQnaCat" parameterType="java.util.HashMap" resultType="java.util.HashMap">
+		SELECT IFNULL(C.CAT_NM, '기타') AS catNm
+		     , COUNT(*)                AS viewCnt
+		  FROM ( SELECT L.KB_ID <include refid="qnaLogExt"/> ) G
+		  JOIN TBL_QNA_KB K ON K.KB_ID = G.KB_ID AND K.USE_YN = 'Y'
+		  LEFT JOIN TBL_QNA_CAT C ON C.CAT_ID = K.CAT_ID
+		 GROUP BY IFNULL(C.CAT_NM, '기타')
+		 ORDER BY viewCnt DESC
+		 LIMIT 8
+	</select>
+
+	<!-- 합계 (조회 건수 · 본 병원 수 · 본 질문 수) -->
+	<select id="selDashQnaSum" parameterType="java.util.HashMap" resultType="java.util.HashMap">
+		SELECT COUNT(*)                          AS viewCnt
+		     , COUNT(DISTINCT UPPER(L.HOSP_CD))  AS hospCnt
+		     , COUNT(DISTINCT L.KB_ID)           AS kbCnt
+		<include refid="qnaLogExt"/>
+	</select>
+
 </mapper>

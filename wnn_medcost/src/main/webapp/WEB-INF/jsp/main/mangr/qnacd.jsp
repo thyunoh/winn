@@ -955,7 +955,12 @@
         + '지식 자료를 불러오지 못했습니다.</div>';
     });
   }
-  qnaReloadInit();
+  /* 위너넷 대시보드 「자주 본 실무 Q&A」에서 질문을 누르고 들어온 경우 그 답변을 바로 연다 (2026-12-08) */
+  qnaReloadInit(function(){
+    var k = null;
+    try { k = sessionStorage.getItem('wqaOpenKb'); sessionStorage.removeItem('wqaOpenKb'); }catch(ig){}
+    if (k && /^[0-9]+$/.test(k)) window.qnaOpen(k);
+  });
 
   /* ── 등록·수정 직후 확인 (2026-08-26 요청 「등록후 어느위치하였는지」·「확인차원에서 검색」) ──────
        종전에는 저장하면 목록만 다시 그려서, 방금 넣은 질문이 <어디로 갔는지>도

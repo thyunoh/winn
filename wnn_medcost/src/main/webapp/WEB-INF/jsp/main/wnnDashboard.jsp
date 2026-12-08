@@ -51,6 +51,16 @@
   #wnnDash .t-red{background:#fde8e8;color:var(--wd-red)} #wnnDash .t-or{background:#fff3dc;color:#b86e00}
   #wnnDash .t-gr{background:#e3f6ea;color:var(--wd-green)} #wnnDash .t-bl{background:#e6f1fb;color:#1476b6} #wnnDash .t-gy{background:#eef0f3;color:#667}
   #wnnDash .wd-empty{color:var(--wd-sub);text-align:center;padding:24px 0}
+  /* 자주 본 실무 Q&A */
+  #wnnDash .r3{grid-template-columns:2fr 1fr}
+  #wnnDash .wd-panel .ph select{margin-left:10px;height:24px;border:1px solid #cfd7e3;border-radius:4px;font-size:12px;padding:0 4px}
+  #wnnDash .wd-panel .ph .sum{margin-left:10px;color:var(--wd-sub);font-size:12px}
+  #wnnDash .qrk{display:inline-block;width:20px;height:20px;line-height:20px;border-radius:50%;background:#eef0f3;color:#667;font-size:11px;font-weight:700;text-align:center}
+  #wnnDash .qrk.top3{background:var(--wd-blue);color:#fff}
+  #wnnDash tr.qrow{cursor:pointer}
+  #wnnDash .qbar{display:flex;align-items:center;gap:6px}
+  #wnnDash .qbar i{display:block;height:8px;border-radius:4px;background:#8cc4ec;flex:none}
+  #wnnDash .qbar b{font-size:12px}
   #wnnDash .wd-msg{background:#fde8e8;color:var(--wd-red);border-radius:4px;padding:8px 12px;margin-bottom:10px;display:none}
 </style>
 
@@ -143,6 +153,27 @@
             <thead><tr><th>구분</th><th>병원명</th><th class="c">일자</th><th class="r">D-day</th></tr></thead>
             <tbody id="tCj"></tbody></table>
         </div>
+      </div>
+    </div>
+
+    <!-- 자주 본 WinCheck 실무 Q&A (병원이 실제로 본 기록 기준, 위너넷·테스트 병원 제외) -->
+    <div class="wd-row r3">
+      <div class="wd-panel">
+        <div class="ph"><b>자주 본 실무 Q&amp;A TOP 10</b>
+          <select id="wdQnaDays" onchange="wdQnaLoad()">
+            <option value="0">전체 기간</option><option value="90">최근 90일</option><option value="30">최근 30일</option>
+          </select>
+          <span class="sum" id="wdQnaSum"></span>
+          <a class="more" href="javascript:wdGo('/mangr/qnacd.do')">실무 Q&amp;A ›</a></div>
+        <div class="pb">
+          <table><colgroup><col style="width:40px"><col style="width:150px"><col><col style="width:150px"><col style="width:60px"><col style="width:90px"></colgroup>
+            <thead><tr><th class="c">순위</th><th>분류</th><th>질문</th><th>조회</th><th class="r">병원</th><th class="c">최근 조회</th></tr></thead>
+            <tbody id="tQna"></tbody></table>
+        </div>
+      </div>
+      <div class="wd-panel">
+        <div class="ph"><b>분류별 조회</b></div>
+        <div class="pb"><div class="wd-chart" style="height:330px"><canvas id="wdQnaCat"></canvas></div></div>
       </div>
     </div>
 
@@ -280,5 +311,50 @@ function wdRender(r){
   if (h) document.getElementById('tRecent').innerHTML = h; else wdEmpty('tRecent', 4, '최근 30일 동안 올린 자료가 없습니다.');
 }
 
-$(function(){ wdLoad(); });
+// 자주 본 실무 Q&A
+var wdQnaCatChart = null;
+function wdQnaLoad(){
+  $.ajax({
+    url: '/dash/wnnQnaTop.do', type: 'post', data: { days: document.getElementById('wdQnaDays').value }, dataType: 'json',
+    success: function(r){
+      if (!r || !r.ok) { wdEmpty('tQna', 6, wdEsc((r && r.msg) || 'Q&A 자료를 불러오지 못했습니다.')); return; }
+      wdQnaRender(r);
+    },
+    error: function(){ wdEmpty('tQna', 6, 'Q&A 자료를 불러오지 못했습니다.'); }
+  });
+}
+function wdQnaRender(r){
+  var s = r.sum || {}, tp = r.top || [], h = '';
+  wdSet('wdQnaSum', '조회 ' + wdNum(s.viewCnt) + '회 · ' + wdNum(s.hospCnt) + '개 병원 · ' + wdNum(s.kbCnt) + '개 질문');
+  var max = tp.length ? Number(tp[0].viewCnt || 1) : 1;
+  tp.forEach(function(x, i){
+    var w = Math.max(4, Math.round(Number(x.viewCnt || 0) * 90 / max));
+    h += '<tr class="qrow" onclick="wdQnaOpen(' + Number(x.kbId) + ')" title="' + wdEsc(x.title) + ' — 눌러서 답변 보기">'
+       + '<td class="c"><span class="qrk' + (i < 3 ? ' top3' : '') + '">' + (i + 1) + '</span></td>'
+       + '<td>' + wdEsc(x.catNm) + '</td>'
+       + '<td>' + (x.topYn === 'Y' ? '<span class="tag t-bl" title="자주하는 질문으로 지정됨">자주</span> ' : '') + wdEsc(x.title) + '</td>'
+       + '<td><div class="qbar"><i style="width:' + w + 'px"></i><b>' + wdNum(x.viewCnt) + '회</b></div></td>'
+       + '<td class="r">' + wdNum(x.hospCnt) + '곳</td>'
+       + '<td class="c">' + wdEsc(x.lastDt) + '</td></tr>';
+  });
+  if (h) document.getElementById('tQna').innerHTML = h; else wdEmpty('tQna', 6, '이 기간에 병원이 본 Q&A 가 없습니다.');
+
+  var ct = r.cat || [];
+  if (wdQnaCatChart) wdQnaCatChart.destroy();
+  wdQnaCatChart = new Chart(document.getElementById('wdQnaCat'), {
+    type:'bar',
+    data:{ labels: ct.map(function(x){ return x.catNm; }),
+           datasets:[{ data: ct.map(function(x){ return Number(x.viewCnt || 0); }), backgroundColor:'#1a8fd8', borderRadius:3, maxBarThickness:22 }] },
+    options:{ indexAxis:'y', maintainAspectRatio:false,
+      plugins:{ legend:{ display:false }, tooltip:{ callbacks:{ label:function(c){ return '조회 ' + c.parsed.x + '회'; } } } },
+      scales:{ x:{ beginAtZero:true, ticks:{ precision:0 }, grid:{ color:'#eef1f5' } }, y:{ grid:{ display:false } } } }
+  });
+}
+// 질문을 누르면 실무 Q&A 화면에서 그 답변을 바로 연다 (qnacd.jsp 가 sessionStorage 'wqaOpenKb' 를 읽는다)
+function wdQnaOpen(kbId){
+  try { sessionStorage.setItem('wqaOpenKb', String(kbId)); } catch (ig) {}
+  location.href = '/mangr/qnacd.do';
+}
+
+$(function(){ wdLoad(); wdQnaLoad(); });
 </script>
