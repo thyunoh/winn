@@ -80,6 +80,10 @@ public class UserController extends BaseController {
 	@Resource(name = "JoinService")
 	private JoinService joinSvc;
 
+	/* 위너넷 관리자 대시보드 — 위너넷 병원으로 들어오면 운영현황 화면을 보여준다(2026-12-08) */
+	@Resource(name = "DashMapper")
+	private egovframework.wnn_medcost.dash.mapper.DashMapper dashMapper;
+
 	//메인화면 호출
 	@RequestMapping(value = "/" , method = RequestMethod.GET) 
 	public String BlankPage(HttpServletRequest request, ModelMap model) throws Exception {
@@ -165,6 +169,10 @@ public class UserController extends BaseController {
 				if (needJoinDocs(s_hospid.trim(), cookie_value.get("s_wnn_yn"))) {
 					model.addAttribute("hospCd", s_hospid.trim());
 					return ".main/mangr/joinDocs";
+				}
+				// 위너넷 자신(WINNER_YN=Y)으로 들어왔으면 운영현황 대시보드. 병원검색으로 거래처에 들어가 있으면 그 병원 대시보드 그대로.
+				if (egovframework.wnn_medcost.dash.web.DashController.isWnnHome(request, dashMapper)) {
+					return ".main/wnnDashboard";
 				}
 				return ".main/dashboard";
 			} else {

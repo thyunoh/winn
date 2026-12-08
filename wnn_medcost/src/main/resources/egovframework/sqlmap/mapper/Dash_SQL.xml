@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  위너넷 관리자 대시보드 (2026-12-08)
+    · 위너넷 병원(TBL_HOSP_MST.WINNER_YN='Y')으로 들어왔을 때 /user/dashboard.do 가 이 화면(wnnDashboard.jsp)을 보여준다.
+    · 계약 "사용중" 판단은 로그인/메뉴 게이트와 같은 기준 : ACTION_YN='Y', CONACT_GB IN ('1','2'),
+      오늘이 승인일자(ACCEPT_DT) ~ 중지일자(CLOSE_DT) 사이. 계약 "만료"는 계약 종료일자(END_DT)로 본다.
+    · 위너넷 자신(WINNER_YN='Y')은 거래처 집계에서 뺀다.
+    · 날짜는 문자열로 만들어 내려준다(LocalDateTime 이 JSON 객체로 실리는 문제 방지).
+-->
+<mapper namespace="egovframework.wnn_medcost.dash.mapper.DashMapper">
+
+	<!-- 지금 들어와 있는 병원이 위너넷 자신인가 -->
+	<select id="selIsWnnHosp" parameterType="string" resultType="int">
+		SELECT COUNT(*)
+		  FROM TBL_HOSP_MST
+		 WHERE HOSP_CD = #{value}
+		   AND ACTION_YN = 'Y'
+		   AND IFNULL(WINNER_YN,'') = 'Y'
+	</select>
+
+	<!-- 사용중 계약 병원 (공통 조각) -->
+	<sql id="actCont">
+		SELECT HC.HOSP_CD
+		     , MAX(DATE(HC.END_DT)) AS END_DT
+		  FROM TBL_HOSPCONT_MST HC
+		  JOIN TBL_HOSP_MST HM ON HM.HOSP_CD = HC.HOSP_CD
+		                      AND HM.ACTION_YN = 'Y'
+		                      AND IFNULL(HM.WINNER_YN,'') &lt;&gt; 'Y' AND HM.HOSP_CD &lt;&gt; '11223344'
+		 WHERE HC.ACTION_YN = 'Y'
+		   AND HC.CONACT_GB IN ('1','2')
+		   AND CURDATE() BETWEEN STR_TO_DATE(HC.ACCEPT_DT, '%Y%m%d')
+		                     AND IFNULL(STR_TO_DATE(NULLIF(HC.CLOSE_DT,''), '%Y%m%d'), '9999-12-31')
+		 GROUP BY HC.HOSP_CD
+	</sql>
+
+	<!-- 상단 요약 카드 — ym : 기준 진료년월(YYYYMM) -->
+	<select id="selDashKpi" parameterType="map" resultType="java.util.HashMap">
+		WITH act AS ( <include refid="actCont"/> )
+		SELECT
+		   (SELECT COUNT(*) FROM act)                                                   AS contCnt
+		 , (SELECT COUNT(DISTINCT HC.HOSP_CD) FROM TBL_HOSPCONT_MST HC
+		     JOIN TBL_HOSP_MST HM ON HM.HOSP_CD = HC.HOSP_CD AND IFNULL(HM.WINNER_YN,'') &lt;&gt; 'Y' AND HM.HOSP_CD &lt;&gt; '11223344'
+		    WHERE HC.ACTION_YN = 'Y' AND HC.CONACT_GB IN ('1','2')
+		      AND LEFT(HC.ACCEPT_DT,6) = DATE_FORMAT(CURDATE(),'%Y%m'))                  AS newCnt
+		 , (SELECT COUNT(DISTINCT HC.HOSP_CD) FROM TBL_HOSPCONT_MST HC
+		     JOIN TBL_HOSP_MST HM ON HM.HOSP_CD = HC.HOSP_CD AND IFNULL(HM.WINNER_YN,'') &lt;&gt; 'Y' AND HM.HOSP_CD &lt;&gt; '11223344'
+		    WHERE HC.ACTION_YN = 'Y' AND HC.CONACT_GB IN ('1','2')
+		      AND LEFT(HC.CLOSE_DT,6) = DATE_FORMAT(CURDATE(),'%Y%m'))                   AS stopCnt
+		 , (SELECT COUNT(DISTINCT u.HOSP_CD) FROM TBL_MAGAM_CHUNG u
+		    WHERE u.DATE_YM = #{ym} AND u.MG_FLAG IN ('8','9')
+		      AND u.HOSP_CD IN (SELECT HOSP_CD FROM act))                               AS upCnt
+		 , (SELECT COUNT(*) FROM TBL_ASQ_MST A
+		    WHERE A.ACTION_YN = 'Y' AND IFNULL(A.ANSR_WAN,'') &lt;&gt; 'Y')               AS asqCnt
+		 , (SELECT COUNT(*) FROM TBL_ASQ_MST A
+		    WHERE A.ACTION_YN = 'Y' AND IFNULL(A.ANSR_WAN,'') &lt;&gt; 'Y'
+		      AND A.REG_DTTM &lt; NOW() - INTERVAL 24 HOUR)                               AS asqOldCnt
+		 , (SELECT COUNT(*) FROM TBL_ASQ_MST A
+		    WHERE A.ACTION_YN = 'Y' AND DATE(A.REG_DTTM) = CURDATE())                    AS asqTodayCnt
+		 , (SELECT COUNT(*) FROM TBL_VISITASQ_MST V
+		    WHERE V.ACTION_YN = 'Y' AND IFNULL(V.COMFORM_YN,'') &lt;&gt; 'Y')             AS visitCnt
+		 , (SELECT COUNT(*) FROM TBL_JOIN_REQ R
+		    WHERE R.ACTION_YN = 'Y' AND R.REQ_STAT IN ('10','20'))                       AS joinCnt
+		 , (SELECT COUNT(*) FROM TBL_JOIN_REQ R
+		    WHERE R.ACTION_YN = 'Y' AND R.REQ_STAT IN ('30','40')
+		      AND DATE_FORMAT(R.CFM_DTTM,'%Y%m') = DATE_FORMAT(CURDATE(),'%Y%m'))       AS joinCfmCnt
+		 , (SELECT COUNT(*) FROM act
+		    WHERE END_DT BETWEEN CURDATE() AND CURDATE() + INTERVAL 30 DAY)              AS exp30Cnt
+		 , (SELECT COUNT(*) FROM act
+		    WHERE END_DT BETWEEN CURDATE() AND CURDATE() + INTERVAL 60 DAY)              AS exp60Cnt
+	</select>
+
+	<!-- 최근 12개월 : 사용중 계약 병원 수 · 자료 올린 병원 수 -->
+	<select id="selDashTrend" parameterType="map" resultType="java.util.HashMap">
+		WITH RECURSIVE mm AS (
+		      SELECT STR_TO_DATE(CONCAT(#{ym},'01'),'%Y%m%d') - INTERVAL 11 MONTH AS d
+		      UNION ALL
+		      SELECT d + INTERVAL 1 MONTH FROM mm
+		       WHERE d &lt; STR_TO_DATE(CONCAT(#{ym},'01'),'%Y%m%d')
+		)
+		SELECT DATE_FORMAT(mm.d,'%Y%m') AS ym
+		     , (SELECT COUNT(DISTINCT HC.HOSP_CD)
+		          FROM TBL_HOSPCONT_MST HC
+		          JOIN TBL_HOSP_MST HM ON HM.HOSP_CD = HC.HOSP_CD AND HM.ACTION_YN = 'Y'
+		                              AND IFNULL(HM.WINNER_YN,'') &lt;&gt; 'Y' AND HM.HOSP_CD &lt;&gt; '11223344'
+		         WHERE HC.ACTION_YN = 'Y' AND HC.CONACT_GB IN ('1','2')
+		           AND STR_TO_DATE(HC.ACCEPT_DT,'%Y%m%d') &lt;= LAST_DAY(mm.d)
+		           AND IFNULL(STR_TO_DATE(NULLIF(HC.CLOSE_DT,''),'%Y%m%d'),'9999-12-31') &gt;= mm.d) AS contCnt
+		     , (SELECT COUNT(DISTINCT u.HOSP_CD)
+		          FROM TBL_MAGAM_CHUNG u
+		          JOIN TBL_HOSP_MST HM ON HM.HOSP_CD = u.HOSP_CD AND IFNULL(HM.WINNER_YN,'') &lt;&gt; 'Y' AND HM.HOSP_CD &lt;&gt; '11223344'
+		         WHERE u.DATE_YM = DATE_FORMAT(mm.d,'%Y%m')
+		           AND u.MG_FLAG IN ('8','9'))                                            AS upCnt
+		  FROM mm
+		 ORDER BY mm.d
+	</select>
+
+	<!-- 계약 구분별 사용중 병원 수 -->
+	<select id="selDashContType" resultType="java.util.HashMap">
+		SELECT HC.CONACT_GB AS conactGb
+		     , IFNULL(MAX(C.SUB_CODE_NM), HC.CONACT_GB) AS conactNm
+		     , COUNT(DISTINCT HC.HOSP_CD) AS cnt
+		  FROM TBL_HOSPCONT_MST HC
+		  JOIN TBL_HOSP_MST HM ON HM.HOSP_CD = HC.HOSP_CD AND HM.ACTION_YN = 'Y'
+		                      AND IFNULL(HM.WINNER_YN,'') &lt;&gt; 'Y' AND HM.HOSP_CD &lt;&gt; '11223344'
+		  LEFT JOIN TBL_CODE_DTL C ON C.CODE_CD = 'CONACT_GB' AND C.SUB_CODE = HC.CONACT_GB
+		 WHERE HC.ACTION_YN = 'Y'
+		   AND CURDATE() BETWEEN STR_TO_DATE(HC.ACCEPT_DT, '%Y%m%d')
+		                     AND IFNULL(STR_TO_DATE(NULLIF(HC.CLOSE_DT,''), '%Y%m%d'), '9999-12-31')
+		 GROUP BY HC.CONACT_GB
+		 ORDER BY HC.CONACT_GB
+	</select>
+
+	<!-- 기준월 자료(청구서·환자평가표)를 아직 안 올린 사용중 계약 병원 -->
+	<select id="selDashNoUpload" parameterType="map" resultType="java.util.HashMap">
+		WITH act AS ( <include refid="actCont"/> )
+		SELECT a.HOSP_CD AS hospCd
+		     , h.HOSP_NM AS hospNm
+		     , IFNULL(l.lastYm,'') AS lastYm
+		     , IFNULL(l.lastDt,'') AS lastDt
+		  FROM act a
+		  JOIN TBL_HOSP_MST h ON h.HOSP_CD = a.HOSP_CD AND h.ACTION_YN = 'Y'
+		  LEFT JOIN (
+		        SELECT u.HOSP_CD, MAX(u.DATE_YM) AS lastYm
+		             , DATE_FORMAT(MAX(u.UPD_DTTM),'%Y-%m-%d %H:%i') AS lastDt
+		          FROM TBL_MAGAM_CHUNG u
+		         WHERE u.MG_FLAG IN ('8','9')
+		         GROUP BY u.HOSP_CD
+		       ) l ON l.HOSP_CD = a.HOSP_CD
+		 WHERE NOT EXISTS (SELECT 1 FROM TBL_MAGAM_CHUNG x
+		                    WHERE x.HOSP_CD = a.HOSP_CD AND x.DATE_YM = #{ym}
+		                      AND x.MG_FLAG IN ('8','9'))
+		 ORDER BY IFNULL(l.lastYm,'000000'), h.HOSP_NM
+		 LIMIT 100
+	</select>
+
+	<!-- 미답변 1:1 문의 + 미확인 방문상담 -->
+	<select id="selDashAsq" resultType="java.util.HashMap">
+		SELECT t.* FROM (
+		  <!-- 두 테이블의 문자 정렬규칙(collation)이 달라 UNION 이 깨진다 → 글자 칸은 한 규칙으로 맞춘다 -->
+		  SELECT CONVERT('Q' USING utf8mb4) COLLATE utf8mb4_unicode_ci AS gb
+		       , CONVERT(IFNULL(C.HOSP_NM, A.HOSP_CD) USING utf8mb4) COLLATE utf8mb4_unicode_ci AS hospNm
+		       , CONVERT(IFNULL(A.QSTN_TITLE,'') USING utf8mb4) COLLATE utf8mb4_unicode_ci AS title
+		       , DATE_FORMAT(A.REG_DTTM,'%Y-%m-%d %H:%i') AS regDt
+		       , TIMESTAMPDIFF(MINUTE, A.REG_DTTM, NOW()) AS mins
+		    FROM TBL_ASQ_MST A
+		    LEFT JOIN TBL_HOSP_MST C ON C.HOSP_CD = A.HOSP_CD AND C.ACTION_YN = 'Y'
+		   WHERE A.ACTION_YN = 'Y' AND IFNULL(A.ANSR_WAN,'') &lt;&gt; 'Y'
+		  UNION ALL
+		  SELECT CONVERT('V' USING utf8mb4) COLLATE utf8mb4_unicode_ci
+		       , CONVERT(IFNULL(V.HOSP_NM,'') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+		       , CONVERT(CONCAT(IFNULL(V.USER_NM,''), ' ', IFNULL(V.USER_POSI,''), ' 방문상담 신청') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+		       , DATE_FORMAT(V.REG_DTTM,'%Y-%m-%d %H:%i')
+		       , TIMESTAMPDIFF(MINUTE, V.REG_DTTM, NOW())
+		    FROM TBL_VISITASQ_MST V
+		   WHERE V.ACTION_YN = 'Y' AND IFNULL(V.COMFORM_YN,'') &lt;&gt; 'Y'
+		) t
+		ORDER BY t.mins DESC
+		LIMIT 50
+	</select>
+
+	<!-- 가입신청 대기 + 계약 만료 예정(60일 이내) -->
+	<select id="selDashContJoin" resultType="java.util.HashMap">
+		SELECT t.* FROM (
+		  SELECT CONVERT('J' USING utf8mb4) COLLATE utf8mb4_unicode_ci AS gb
+		       , CONVERT(R.HOSP_NM USING utf8mb4) COLLATE utf8mb4_unicode_ci AS hospNm
+		       , DATE_FORMAT(R.REQ_DTTM,'%Y-%m-%d') AS dt
+		       , NULL AS dday
+		    FROM TBL_JOIN_REQ R
+		   WHERE R.ACTION_YN = 'Y' AND R.REQ_STAT IN ('10','20')
+		  UNION ALL
+		  SELECT CONVERT('E' USING utf8mb4) COLLATE utf8mb4_unicode_ci
+		       , CONVERT(h.HOSP_NM USING utf8mb4) COLLATE utf8mb4_unicode_ci
+		       , DATE_FORMAT(a.END_DT,'%Y-%m-%d')
+		       , DATEDIFF(a.END_DT, CURDATE())
+		    FROM ( <include refid="actCont"/> ) a
+		    JOIN TBL_HOSP_MST h ON h.HOSP_CD = a.HOSP_CD AND h.ACTION_YN = 'Y'
+		   WHERE a.END_DT BETWEEN CURDATE() AND CURDATE() + INTERVAL 60 DAY
+		) t
+		ORDER BY CASE t.gb WHEN 'J' THEN 0 ELSE 1 END, t.dday, t.dt DESC
+		LIMIT 50
+	</select>
+
+	<!-- 최근 자료 올리기 (병원·월·구분별 마지막 작업) -->
+	<select id="selDashRecent" resultType="java.util.HashMap">
+		SELECT u.HOSP_CD AS hospCd
+		     , IFNULL(MAX(h.HOSP_NM), u.HOSP_CD) AS hospNm
+		     , u.DATE_YM AS ym
+		     , CASE u.MG_FLAG WHEN '8' THEN '청구서' WHEN '9' THEN '환자평가표' ELSE u.MG_FLAG END AS gubun
+		     , DATE_FORMAT(MAX(u.UPD_DTTM),'%Y-%m-%d %H:%i') AS lastDt
+		  FROM TBL_MAGAM_CHUNG u
+		  LEFT JOIN TBL_HOSP_MST h ON h.HOSP_CD = u.HOSP_CD AND h.ACTION_YN = 'Y'
+		 WHERE u.MG_FLAG IN ('8','9')
+		   AND u.HOSP_CD &lt;&gt; '11223344'   <!-- 위너넷요양병원(테스트) 제외 -->
+		   AND u.UPD_DTTM &gt;= NOW() - INTERVAL 30 DAY
+		 GROUP BY u.HOSP_CD, u.DATE_YM, u.MG_FLAG
+		 ORDER BY MAX(u.UPD_DTTM) DESC
+		 LIMIT 15
+	</select>
+
+</mapper>
