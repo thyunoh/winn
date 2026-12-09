@@ -428,7 +428,7 @@
 		var find_Enter = false;  		// 검색창 바로바로 찾기(false) / Enter후 찾기(true)
 		var row_Select = true;   		// Page내 Data 선택시 선택 row 색상 표시
 		
-		var colPadding = '0.2px'   		// 행 높이 간격 설정
+		var colPadding = '4px 8px'   		// 행 높이 간격 — 0.2px 는 너무 촘촘(사용자 2026-12-09)
 		var data_Count = [30 , 50, 70, 100, 150, 200];  // Data 보기 설정
 		var defaultCnt = 30;                      // Data Default 갯수
 		
@@ -509,8 +509,17 @@
 	    
 		let dt_com = new DataTransfer();
 	    
-		$(document).ready(function() {
+		/* ★[2026-12-09] 「가끔 섞여서 나옴」 — 종전에는 find_Check()(첫 조회, 구분값 아직 없음 = 전체)와
+		   comm_Check() 끝의 재조회(구분값 고정)가 동시에 나갔다. 재조회 응답이 먼저 오면
+		   첫 조회 응답(전체)이 그 위에 <덧붙어> 공지사항·심사방·소식지가 섞이고 같은 글이 두 번 보였다.
+		   → 구분값(fileGb1)을 고정한 뒤에 첫 조회를 한 번만 한다(comm_Check 안). */
+		var notiGridStarted = false;
+		function notiStartGrid() {
+			if (notiGridStarted) { fn_re_load(); return; }
+			notiGridStarted = true;
 			find_Check();
+		}
+		$(document).ready(function() {
 		    comm_Check();
 		});
 
@@ -1012,6 +1021,8 @@
 		   		let key = findValue.id === "fileGb1" ? "fileGb" : findValue.id;
 		   		find[key] = findValue.val;
 		   	}
+		   	// 이 화면은 메뉴(공지사항 1·심사방 2·소식지 3)로 구분이 정해진다 — 다른 값이 끼어들지 않게 고정
+		   	find.fileGb = "${noticeType}";
 		   	
 		    $.ajax({
 		        type: "POST",
@@ -1577,11 +1588,12 @@
 				            findField(fileGb1);
 				            fileGb1.style.opacity = "1";
 				        }
-				        fn_re_load();
+				        notiStartGrid();
 				    },
 				    error: function(jqXHR, textStatus, errorThrown) {
 				    	console.error("Status:   " + jqXHR.status);
 				        console.error("Response: " + jqXHR.responseText);
+				        notiStartGrid();
 				    }
 				});
 			}
