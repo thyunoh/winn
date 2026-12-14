@@ -1561,6 +1561,7 @@
 		<!-- ============================================================== -->
 		<!-- 엑셀 업로드 Start -->
 		<!-- ============================================================== -->
+		<script src="/asset/js/excel-read.js?v=20261214d"></script>
 		<script type="text/javascript">
 		console.log('[엑셀모듈-DISE] 스크립트 블록 로드됨');
 		// 엑셀 업로드 관련 변수
@@ -1747,6 +1748,80 @@
 				allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false,
 				customClass: { popup: 'small-swal' }
 			});
+
+			// [2026-12-14] 엑셀 읽기를 백그라운드(워커)로 — 큰 파일을 읽는 동안 화면이 멈춰 「응답 없는 페이지」가 뜨던 것.
+			//   워커를 못 쓰는 환경(라이브러리를 못 받음 등)이면 아래 종전 방식 그대로 읽는다.
+			if (window.wnnExcelRead && !window._excelNoWorker) {
+				// 진행 막대 : 0~45% 파일 열기(경과 시간) · 45~60% 시트 변환 · 60~90% 줄 받기 · 그 뒤 표 만들기
+				var wBar = function(text, pct) {
+					if (text) $('#excelProgress').text(text);
+					if (pct != null) $('#excelProgressBar').css({ 'transition': 'width .4s linear', 'width': pct + '%' }).text(pct + '%');
+				};
+				wBar('엑셀 파일 여는 중...', 5);
+				var wTotal = 0, wMulti = false;
+				var wProgressBox = function(text) {
+					Swal.fire({
+						title: '엑셀 읽는 중...',
+						html: '<div id="excelProgress" style="font-size:14px;">' + text + '</div>' +
+						      '<div class="progress mt-2" style="height:20px;">' +
+						      '<div id="excelProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-info" style="width:15%">15%</div></div>',
+						allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false,
+						customClass: { popup: 'small-swal' }
+					});
+				};
+				var wStarted = wnnExcelRead(file, {
+					sheets: function(list, pick, cancel) {
+						excelHasMultiSheet = (list.length > 1);
+						if (list.length > 1) {
+							Swal.close();
+							fn_ExcelSheetPick(list, function(picked) {
+								wMulti = picked.length > 1;
+								wProgressBox('시트 ' + picked.length + '개 변환 중...');
+								pick(picked);
+							}, function() {
+								cancel();
+								excelCachedFile = null;
+								document.getElementById('excelFileInput').value = '';
+							});
+						} else {
+							pick(null);
+						}
+					},
+					progress: function(text, pct) { wBar(text, pct); },
+					header: function(headers, total, info) {
+						excelHeaders = headers;
+						excelParsedData = [];
+						wTotal = total;
+						excelSheetInfo = wMulti ? info : null;
+					},
+					rows: function(rows) {
+						var hl = excelHeaders.length;
+						for (var i = 0; i < rows.length; i++) {
+							var src = rows[i], row = {};
+							for (var j = 0; j < hl; j++) row[excelHeaders[j]] = src[j];
+							row._rowIdx = excelParsedData.length;
+							excelParsedData.push(row);
+						}
+						wBar('데이터 받는 중... (' + excelParsedData.length.toLocaleString() + ' / ' + wTotal.toLocaleString() + '건)',
+						     Math.round(60 + (excelParsedData.length / (wTotal || 1)) * 30));
+					},
+					done: function() { finishPreview(); },
+					empty: function() {
+						Swal.close();
+						Swal.fire({ title: '확인', text: '엑셀에 데이터가 없습니다. (머리글 + 1줄 이상 필요)', icon: 'warning', showConfirmButton: true, customClass: { popup: 'small-swal' } });
+					},
+					error: function(message) {
+						Swal.close();
+						Swal.fire({ title: '오류', text: '파싱 실패: ' + message, icon: 'error', showConfirmButton: true, customClass: { popup: 'small-swal' } });
+					},
+					fallback: function() {
+						console.warn('[엑셀] 워커 사용 불가 → 종전 방식으로 읽습니다');
+						window._excelNoWorker = true;
+						fn_ExcelPreview();
+					}
+				});
+				if (wStarted) return;
+			}
 
 			var reader = new FileReader();
 			reader.onload = function(e) {
@@ -1987,11 +2062,12 @@
 			var old = document.getElementById('xspBd'); if (old && old.parentNode) old.parentNode.removeChild(old);
 			var h = '';
 			for (var i = 0; i < rows.length; i++) {
-				var empty = rows[i].rows <= 0;
+				var unknown = (rows[i].rows == null);          // 줄 수를 모르는 시트(파일에 크기 정보가 없음)
+				var empty = !unknown && rows[i].rows <= 0;
 				h += '<label class="xsp-row' + (i === 0 ? ' on' : '') + (empty ? ' empty' : '') + '">'
 				   + '<input type="checkbox" class="xsp-chk" data-i="' + i + '"' + (i === 0 ? ' checked' : '') + '>'
 				   + '<span class="xsp-nm">' + esc(rows[i].name) + '</span>'
-				   + '<span class="xsp-cnt">' + (empty ? '빈 시트' : Number(rows[i].rows).toLocaleString() + '줄') + '</span></label>';
+				   + '<span class="xsp-cnt">' + (unknown ? '' : (empty ? '빈 시트' : Number(rows[i].rows).toLocaleString() + '줄')) + '</span></label>';
 			}
 			var bd = document.createElement('div'); bd.id = 'xspBd'; bd.className = 'xsp-bd';
 			bd.innerHTML = '<div class="xsp-box">'
@@ -2231,7 +2307,7 @@
 			if (colIdx === '') excelPreviewDT.search(kw);
 			else excelPreviewDT.column(parseInt(colIdx, 10)).search(kw);
 			excelPreviewDT.draw();
-			var cnt = excelPreviewDT.rows({ search: 'applied' }).count();
+			var cnt = excelPreviewDT.page.info().recordsDisplay;
 			document.getElementById('excelSearchResultCount').textContent = '검색결과: ' + cnt + '건';
 		}
 		function fn_ExcelPreviewSearchReset() {
@@ -2247,9 +2323,9 @@
 			if (excelPreviewDT) { excelPreviewDT.destroy(); $('#excelPreviewTable').empty(); excelPreviewDT = null; }
 			var previewCols = [
 				{ data: null, title: '<input type="checkbox" id="excelSelectAll">', orderable: false, searchable: false, className: 'dt-body-center', width: '30px',
-				  render: function(data, type, row, meta) { return '<input type="checkbox" class="excel-chk" data-idx="' + meta.row + '">'; } },
+				  render: function(data, type, row, meta) { return '<input type="checkbox" class="excel-chk" data-idx="' + row._rowIdx + '">'; } },
 				{ data: null, title: 'No', orderable: false, className: 'dt-body-center', width: '40px',
-				  render: function(data, type, row, meta) { return meta.row + 1; } }
+				  render: function(data, type, row, meta) { return row._rowIdx + 1; } }
 			];
 			for (var i = 0; i < excelHeaders.length; i++) {
 				(function(header) {
@@ -2267,7 +2343,10 @@
 			}
 			// tableData 복사 제거: processJsonData에서 _rowIdx를 이미 부여했으므로 원본을 그대로 사용
 			excelPreviewDT = $('#excelPreviewTable').DataTable({
-				data: excelParsedData, columns: previewCols,
+				// [2026-12-14] 줄을 통째로 넘기지 않는다 — 표는 보이는 쪽만 달라고 하고, 쪽·검색·정렬은 wnnExcelLocalAjax 가 배열에서 한다
+				serverSide: true,
+				ajax: wnnExcelLocalAjax(function() { return excelParsedData; }, function() { return excelHeaders; }, 2),
+				columns: previewCols,
 				scrollX: true, scrollY: 350,
 				paging: true, pageLength: 50,
 				lengthMenu: [50, 100, 200, 500],

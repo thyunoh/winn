@@ -41,6 +41,7 @@
 	 		PBL_PRICE ,
 	 		MID_PRICE ,
 	 		ORH_PRICE ,
+	 		YNG_PRICE ,
 	 		RLT_VALUE ,
 	 		COPAY_50  , 
 	 		COPAY_80  , 
@@ -78,13 +79,13 @@
         INSERT INTO TBL_SUGA_MST (
             FEE_CODE , FEE_TYPE  , START_DT  , END_DT    , CLASS_NO , KOR_NM, ENG_NM,
             DIV_TYPE , SURG_YN   , CLN_PRICE , HOS_PRICE , DNT_PRICE, PBL_PRICE,
-            MID_PRICE, ORH_PRICE , RLT_VALUE , COPAY_50  , COPAY_80 , COPAY_90 ,
+            MID_PRICE, ORH_PRICE , YNG_PRICE , RLT_VALUE , COPAY_50  , COPAY_80 , COPAY_90 ,
             DUP_YN   , CALC_NM   , SEC_MAJ   , SEC_MIN   , SUB_CAT  , REG_DTTM , 
             REG_USER , REG_IP    , UPD_DTTM  , UPD_USER  , UPD_IP   , JOB_SEQ , ACTION_YN
 	    ) VALUES (
 	        #{feeCode} , #{feeType}  , #{startDt}  , #{endDt}    , #{classNo}  , #{korNm}    , 
 	        #{engNm}   , #{divType}  , #{surgYn}   , #{clnPrice} , #{hosPrice} , #{dntPrice} , 
-	        #{pblPrice} , #{midPrice}, #{orhPrice} , #{rltValue} , #{copay50}  , #{copay80}  , #{copay90} ,
+	        #{pblPrice} , #{midPrice}, #{orhPrice} , #{yngPrice} , #{rltValue} , #{copay50}  , #{copay80}  , #{copay90} ,
 	        #{dupYn}   , #{calcNm}   , #{secMaj}   , #{secMin}   , #{subCat}   , NOW()  , #{regUser} , 
 	        #{regIp}   , NOW()  , #{updUser}  , #{updIp}    , 
             (SELECT CASE WHEN MAX(A.JOB_SEQ) IS NOT NULL THEN MAX(A.JOB_SEQ) + 1 ELSE 1 END
@@ -126,7 +127,7 @@
         INSERT INTO TBL_SUGA_MST (
             FEE_CODE , FEE_TYPE  , START_DT  , END_DT    , CLASS_NO , KOR_NM, ENG_NM,
             DIV_TYPE , SURG_YN   , CLN_PRICE , HOS_PRICE , DNT_PRICE, PBL_PRICE,
-            MID_PRICE, ORH_PRICE , RLT_VALUE , COPAY_50  , COPAY_80 , COPAY_90 ,
+            MID_PRICE, ORH_PRICE , YNG_PRICE , RLT_VALUE , COPAY_50  , COPAY_80 , COPAY_90 ,
             DUP_YN   , CALC_NM   , SEC_MAJ   , SEC_MIN   , SUB_CAT  , REG_DTTM ,
             REG_USER , REG_IP    , UPD_DTTM  , UPD_USER  , UPD_IP   , JOB_SEQ  , ACTION_YN
         ) VALUES
@@ -134,7 +135,7 @@
             (
                 #{item.feeCode} , #{item.feeType} , #{item.startDt} , #{item.endDt}   , #{item.classNo} , #{item.korNm}   ,
                 #{item.engNm}   , #{item.divType} , #{item.surgYn}  , #{item.clnPrice}, #{item.hosPrice}, #{item.dntPrice},
-                #{item.pblPrice}, #{item.midPrice}, #{item.orhPrice}, #{item.rltValue}, #{item.copay50} , #{item.copay80} , #{item.copay90},
+                #{item.pblPrice}, #{item.midPrice}, #{item.orhPrice}, #{item.yngPrice}, #{item.rltValue}, #{item.copay50} , #{item.copay80} , #{item.copay90},
                 #{item.dupYn}   , #{item.calcNm}  , #{item.secMaj}  , #{item.secMin}  , #{item.subCat}  , NOW()           ,
                 #{item.regUser} , #{item.regIp}   , NOW()           , #{item.updUser} , #{item.updIp}   , 1               , 'Y'
             )
@@ -163,6 +164,7 @@
                     #{item.pblPrice} AS pbl_price,
                     #{item.midPrice} AS mid_price,
                     #{item.orhPrice} AS orh_price,
+                    #{item.yngPrice} AS yng_price,
                     #{item.rltValue} AS rlt_value,
                     #{item.copay50}  AS copay_50,
                     #{item.copay80}  AS copay_80,
@@ -189,6 +191,7 @@
                t.PBL_PRICE = src.pbl_price,
                t.MID_PRICE = src.mid_price,
                t.ORH_PRICE = src.orh_price,
+               t.YNG_PRICE = src.yng_price,
                t.RLT_VALUE = src.rlt_value,
                t.COPAY_50  = src.copay_50,
                t.COPAY_80  = src.copay_80,

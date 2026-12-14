@@ -15,6 +15,34 @@
             <AppenderRef ref="fileLogger"/>
         </Logger>
 
+        <!-- [2026-12-14] 엑셀 일괄 저장(수가·상병) 문장은 SQL 로그를 찍지 않는다.
+             한 문장이 2,000줄(약 1MB)이라, 그 전문과 파라미터를 콘솔에 쓰는 데만 배치당 45~90초가 걸렸다
+             (콘솔 쓰기는 한 줄씩 차례라 4개 병렬 저장도 사실상 하나씩 처리됐다 — 44만 건이 몇 시간).
+             건수·소요시간은 컨트롤러가 「Excel Insert 완료 …」 한 줄로 남긴다. 더 구체적인 이름이 아래 egovframework(DEBUG)를 이긴다. -->
+        <Logger name="egovframework.wnn_medcost.base.mapper.BaseMapper.SugaCdMstDupChkList" level="INFO" additivity="false">
+            <AppenderRef ref="console"/>
+            <AppenderRef ref="fileLogger"/>
+        </Logger>
+        <Logger name="egovframework.wnn_medcost.base.mapper.BaseMapper.insertSugaCdMstBulk" level="INFO" additivity="false">
+            <AppenderRef ref="console"/>
+            <AppenderRef ref="fileLogger"/>
+        </Logger>
+        <Logger name="egovframework.wnn_medcost.base.mapper.BaseMapper.updateSugaCdMstBulk" level="INFO" additivity="false">
+            <AppenderRef ref="console"/>
+            <AppenderRef ref="fileLogger"/>
+        </Logger>
+        <Logger name="egovframework.wnn_medcost.base.mapper.BaseMapper.DiseCdMstDupChkList" level="INFO" additivity="false">
+            <AppenderRef ref="console"/>
+            <AppenderRef ref="fileLogger"/>
+        </Logger>
+        <Logger name="egovframework.wnn_medcost.base.mapper.BaseMapper.insertDiseCdMstBulk" level="INFO" additivity="false">
+            <AppenderRef ref="console"/>
+            <AppenderRef ref="fileLogger"/>
+        </Logger>
+        <Logger name="egovframework.wnn_medcost.base.mapper.BaseMapper.updateDiseCdMstBulk" level="INFO" additivity="false">
+            <AppenderRef ref="console"/>
+            <AppenderRef ref="fileLogger"/>
+        </Logger>
         <Logger name="egovframework" level="DEBUG" additivity="false">
             <AppenderRef ref="console"/>
             <AppenderRef ref="fileLogger"/>

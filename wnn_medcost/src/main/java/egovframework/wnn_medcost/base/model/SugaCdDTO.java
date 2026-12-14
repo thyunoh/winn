@@ -32,6 +32,7 @@ public class SugaCdDTO{
     private String pblPrice;    // 보건기관단가
     private String midPrice;    // 조산원단가
     private String orhPrice;    // 한방병원단가
+    private String yngPrice;    // 요양·정신병원단가 (YNG_PRICE) — 2026-12-14 추가
     private String rltValue;    // 상대가치점수
     private String copay50;     // 본인부담률50/100
     private String copay80;     // 본인부담률80/100
@@ -163,6 +164,12 @@ public class SugaCdDTO{
 	}
 	public void setOrhPrice(String orhPrice) {
 		this.orhPrice = orhPrice;
+	}
+	public String getYngPrice() {
+		return yngPrice;
+	}
+	public void setYngPrice(String yngPrice) {
+		this.yngPrice = yngPrice;
 	}
 	public String getRltValue() {
 		return rltValue;

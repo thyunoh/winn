@@ -166,11 +166,17 @@
                         <div class="col-2 col-lg-2">
                             <input id="orhPrice" name="orhPrice" value = "0" type="number" class="form-control" style="text-align: right;" placeholder="" maxlength="">
                         </div>
+                        <label for="yngPrice" class="col-2 col-lg-2 col-form-label text-left">요양단가</label>
+                        <div class="col-2 col-lg-2">
+                            <input id="yngPrice" name="yngPrice" value = "0" type="number" class="form-control" style="text-align: right;" placeholder="" maxlength="">
+                        </div>
                         <label for="rltValue" class="col-2 col-lg-2 col-form-label text-left">상대점수</label>
                         <div class="col-2 col-lg-2">
                             <input id="rltValue" name="rltValue" value = "0" type="text" class="form-control"  placeholder="" maxlength="">
                             
                         </div>
+                    </div>
+                    <div class="form-group row">   <!-- 요양단가가 들어와 앞줄이 12칸을 채웠다 → 본인50% 는 다음 줄 -->
                         <label for="copay50" class="col-2 col-lg-2 col-form-label text-left">본인50%</label>
                         <div class="col-2 col-lg-2">
 	                        <select class="custom-select" name="copay50" id="copay50">
@@ -410,6 +416,7 @@
 						    { name: '종료일',  className: 'dt-body-center' },
 						    { name: '상대점수', className: 'dt-body-center' },
 						    { name: '병원단가', className: 'dt-body-center' },
+						    { name: '요양단가', className: 'dt-body-center' },
 						    { name: '산정명칭', className: 'dt-body-center' }
 						    
 						];
@@ -441,6 +448,7 @@
 					        },
 					        { data: 'rltValue' , visible: true, className: 'dt-body-center', width: '100px',  },
 					        { data: 'hosPrice' , visible: true, className: 'dt-body-center', width: '100px',  },
+					        { data: 'yngPrice' , visible: true, className: 'dt-body-center', width: '100px', defaultContent: '' },   // 요양·정신병원단가 (2026-12-14)
 					        { data: 'calcNm'   , visible: true, className: 'dt-body-left'  , width: '300px',  }					        
 						 ];
 		
@@ -1051,7 +1059,8 @@
 		        clnPrice: { kname: "의원단가", k_num: true },
 		        hosPrice: { kname: "병원단가", k_num: true },
 		        dntPrice: { kname: "치과단가", k_num: true },
-		        orhPrice: { kname: "한방단가", k_num: true }
+		        orhPrice: { kname: "한방단가", k_num: true },
+		        yngPrice: { kname: "요양단가", k_num: true }
 		    });
 		    return results;
 		}
@@ -1071,7 +1080,8 @@
                 clnPrice: $('#clnPrice').val(),
                 hosPrice: $('#hosPrice').val(),
                 dntPrice: $('#dntPrice').val(),
-                orhPrice: $('#orhPrice').val()
+                orhPrice: $('#orhPrice').val(),
+                yngPrice: $('#yngPrice').val()
 			    };
 		    return newData;
 		}	
@@ -1662,6 +1672,7 @@
 		<!-- ============================================================== -->
 		<!-- 엑셀 업로드 Start -->
 		<!-- ============================================================== -->
+		<script src="/asset/js/excel-read.js?v=20261214d"></script>
 		<script type="text/javascript">
 		console.log('[엑셀모듈] 스크립트 블록 로드됨');
 		// 엑셀 업로드 관련 변수
@@ -1984,6 +1995,80 @@
 				customClass: { popup: 'small-swal' }
 			});
 
+			// [2026-12-14] 엑셀 읽기를 백그라운드(워커)로 — 큰 파일을 읽는 동안 화면이 멈춰 「응답 없는 페이지」가 뜨던 것.
+			//   워커를 못 쓰는 환경(라이브러리를 못 받음 등)이면 아래 종전 방식 그대로 읽는다.
+			if (window.wnnExcelRead && !window._excelNoWorker) {
+				// 진행 막대 : 0~45% 파일 열기(경과 시간) · 45~60% 시트 변환 · 60~90% 줄 받기 · 그 뒤 표 만들기
+				var wBar = function(text, pct) {
+					if (text) $('#excelProgress').text(text);
+					if (pct != null) $('#excelProgressBar').css({ 'transition': 'width .4s linear', 'width': pct + '%' }).text(pct + '%');
+				};
+				wBar('엑셀 파일 여는 중...', 5);
+				var wTotal = 0, wMulti = false;
+				var wProgressBox = function(text) {
+					Swal.fire({
+						title: '엑셀 읽는 중...',
+						html: '<div id="excelProgress" style="font-size:14px;">' + text + '</div>' +
+						      '<div class="progress mt-2" style="height:20px;">' +
+						      '<div id="excelProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-info" style="width:15%">15%</div></div>',
+						allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false,
+						customClass: { popup: 'small-swal' }
+					});
+				};
+				var wStarted = wnnExcelRead(file, {
+					sheets: function(list, pick, cancel) {
+						excelHasMultiSheet = (list.length > 1);
+						if (list.length > 1) {
+							Swal.close();
+							fn_ExcelSheetPick(list, function(picked) {
+								wMulti = picked.length > 1;
+								wProgressBox('시트 ' + picked.length + '개 변환 중...');
+								pick(picked);
+							}, function() {
+								cancel();
+								excelCachedFile = null;
+								document.getElementById('excelFileInput').value = '';
+							});
+						} else {
+							pick(null);
+						}
+					},
+					progress: function(text, pct) { wBar(text, pct); },
+					header: function(headers, total, info) {
+						excelHeaders = headers;
+						excelParsedData = [];
+						wTotal = total;
+						excelSheetInfo = wMulti ? info : null;
+					},
+					rows: function(rows) {
+						var hl = excelHeaders.length;
+						for (var i = 0; i < rows.length; i++) {
+							var src = rows[i], row = {};
+							for (var j = 0; j < hl; j++) row[excelHeaders[j]] = src[j];
+							row._rowIdx = excelParsedData.length;
+							excelParsedData.push(row);
+						}
+						wBar('데이터 받는 중... (' + excelParsedData.length.toLocaleString() + ' / ' + wTotal.toLocaleString() + '건)',
+						     Math.round(60 + (excelParsedData.length / (wTotal || 1)) * 30));
+					},
+					done: function() { finishPreview(feeType); },
+					empty: function() {
+						Swal.close();
+						Swal.fire({ title: '확인', text: '엑셀에 데이터가 없습니다. (머리글 + 1줄 이상 필요)', icon: 'warning', showConfirmButton: true, customClass: { popup: 'small-swal' } });
+					},
+					error: function(message) {
+						Swal.close();
+						Swal.fire({ title: '오류', text: '파싱 실패: ' + message, icon: 'error', showConfirmButton: true, customClass: { popup: 'small-swal' } });
+					},
+					fallback: function() {
+						console.warn('[엑셀] 워커 사용 불가 → 종전 방식으로 읽습니다');
+						window._excelNoWorker = true;
+						fn_ExcelPreview();
+					}
+				});
+				if (wStarted) return;
+			}
+
 			var reader = new FileReader();
 			reader.onload = function(e) {
 				$('#excelProgress').text('엑셀 파일 파싱 중... (대용량 파일은 시간이 걸립니다)');
@@ -2225,11 +2310,12 @@
 			var old = document.getElementById('xspBd'); if (old && old.parentNode) old.parentNode.removeChild(old);
 			var h = '';
 			for (var i = 0; i < rows.length; i++) {
-				var empty = rows[i].rows <= 0;
+				var unknown = (rows[i].rows == null);          // 줄 수를 모르는 시트(파일에 크기 정보가 없음)
+				var empty = !unknown && rows[i].rows <= 0;
 				h += '<label class="xsp-row' + (i === 0 ? ' on' : '') + (empty ? ' empty' : '') + '">'
 				   + '<input type="checkbox" class="xsp-chk" data-i="' + i + '"' + (i === 0 ? ' checked' : '') + '>'
 				   + '<span class="xsp-nm">' + esc(rows[i].name) + '</span>'
-				   + '<span class="xsp-cnt">' + (empty ? '빈 시트' : Number(rows[i].rows).toLocaleString() + '줄') + '</span></label>';
+				   + '<span class="xsp-cnt">' + (unknown ? '' : (empty ? '빈 시트' : Number(rows[i].rows).toLocaleString() + '줄')) + '</span></label>';
 			}
 			var bd = document.createElement('div'); bd.id = 'xspBd'; bd.className = 'xsp-bd';
 			bd.innerHTML = '<div class="xsp-box">'
@@ -2333,6 +2419,7 @@
 							row[excelHeaders[j]] = String(cellVal).trim();
 						}
 					}
+					row._rowIdx = excelParsedData.length;
 					excelParsedData.push(row);
 				}
 
@@ -2466,7 +2553,7 @@
 				excelPreviewDT.column(parseInt(colIdx, 10)).search(kw);
 			}
 			excelPreviewDT.draw();
-			var cnt = excelPreviewDT.rows({ search: 'applied' }).count();
+			var cnt = excelPreviewDT.page.info().recordsDisplay;
 			document.getElementById('excelSearchResultCount').textContent = '검색결과: ' + cnt + '건';
 		}
 
@@ -2491,11 +2578,11 @@
 			var previewCols = [
 				{ data: null, title: '<input type="checkbox" id="excelSelectAll">', orderable: false, searchable: false, className: 'dt-body-center', width: '30px',
 				  render: function(data, type, row, meta) {
-					return '<input type="checkbox" class="excel-chk" data-idx="' + meta.row + '">';
+					return '<input type="checkbox" class="excel-chk" data-idx="' + row._rowIdx + '">';
 				  }
 				},
 				{ data: null, title: 'No', orderable: false, className: 'dt-body-center', width: '40px',
-				  render: function(data, type, row, meta) { return meta.row + 1; }
+				  render: function(data, type, row, meta) { return row._rowIdx + 1; }
 				}
 			];
 
@@ -2519,15 +2606,14 @@
 			}
 
 			// 엑셀 원본 데이터를 그대로 테이블에 표시
-			var tableData = [];
-			for (var i = 0; i < excelParsedData.length; i++) {
-				var row = $.extend({}, excelParsedData[i]);
-				row._rowIdx = i;
-				tableData.push(row);
-			}
+			// [2026-12-14] 줄마다 복사하지 않는다 — 수십만 줄이면 복사만으로 화면이 멈춘다(「응답 없는 페이지」).
+			//   표는 excelParsedData 를 그대로 보고, 줄 번호는 배열 순번(= 체크박스 data-idx)이다.
+			var tableData = excelParsedData;
 
 			excelPreviewDT = $('#excelPreviewTable').DataTable({
-				data: tableData,
+				// [2026-12-14] 줄을 통째로 넘기지 않는다 — 표는 보이는 쪽만 달라고 하고, 쪽·검색·정렬은 wnnExcelLocalAjax 가 배열에서 한다
+				serverSide: true,
+				ajax: wnnExcelLocalAjax(function() { return excelParsedData; }, function() { return excelHeaders; }, 2),
 				columns: previewCols,
 				scrollX: true,
 				scrollY: 350,
@@ -2535,6 +2621,7 @@
 				pageLength: 50,
 				lengthMenu: [50, 100, 200, 500],
 				ordering: true,
+				order: [],            // 처음엔 엑셀 순서 그대로 — 기본 정렬(첫 열)이 수십만 줄을 한 번 훑는다
 				searching: true,
 				info: true,
 				deferRender: true,
@@ -2657,76 +2744,94 @@
 				return;
 			}
 
-			// 대상 행 수집
-			var selectedRows = [];
-			if (saveAll) {
-				// 전체저장: 체크 무시, 모든 행 수집
-				excelPreviewDT.rows().every(function() {
-					var rowData = this.data();
-					if (rowData) selectedRows.push(rowData);
+			// [2026-12-14] 대상 줄을 모으고 DB 포맷으로 바꾸는 일을 5,000줄씩 나눠서 한다.
+			//   종전 = DataTables rows().every() + 변환을 한 번에 → 수십만 줄이면 「응답 없는 페이지」 창이 계속 떴다.
+			//   줄 번호는 excelParsedData 순번(= 체크박스 data-idx)이라 표 API 를 거칠 필요가 없다.
+			var total = excelParsedData.length;
+			if (saveAll && total === 0) {
+				Swal.fire({ title: '확인', text: '저장할 데이터가 없습니다.', icon: 'warning', timer: 1500, showConfirmButton: false, customClass: { popup: 'small-swal' } });
+				return;
+			}
+			if (!saveAll && excelCheckedSet.size === 0) {
+				Swal.fire({ title: '확인', text: '저장할 행을 선택하세요.', icon: 'warning', timer: 1500, showConfirmButton: false, customClass: { popup: 'small-swal' } });
+				return;
+			}
+			var regUser = getCookie("s_userid") || '';
+			var regIp = getCookie("s_connip") || '';
+			var mapKeys = Object.keys(map);
+			var convertedRows = [];
+			var CHUNK = 5000, pos = 0;
+			var big = total > CHUNK;
+			if (big) {
+				Swal.fire({
+					title: '저장 준비 중...',
+					html: '<div id="prepProgress" style="font-size:14px;">0 / ' + total.toLocaleString() + '건 확인 중...</div>' +
+					      '<div class="progress mt-2" style="height:20px;"><div id="prepProgressBar" class="progress-bar bg-info" style="width:0%">0%</div></div>',
+					allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false,
+					customClass: { popup: 'small-swal' }
 				});
-				if (selectedRows.length === 0) {
-					Swal.fire({ title: '확인', text: '저장할 데이터가 없습니다.', icon: 'warning', timer: 1500, showConfirmButton: false, customClass: { popup: 'small-swal' } });
+			}
+			function prepChunk() {
+				var end = Math.min(pos + CHUNK, total);
+				for (var i = pos; i < end; i++) {
+					if (!saveAll && !excelCheckedSet.has(i)) continue;
+					var excelRow = excelParsedData[i];
+					if (!excelRow) continue;
+					// 엑셀 원본 → 매핑으로 DB 필드에 대입
+					var rawMapped = {};
+					for (var mk = 0; mk < mapKeys.length; mk++) {
+						var v = excelRow[map[mapKeys[mk]]];
+						rawMapped[mapKeys[mk]] = v !== undefined ? v : '';
+					}
+					rawMapped.feeType = feeType;
+					// 약가, 재료대 선택 시 1-2구분 무조건 '1'
+					if (feeType !== '1') {
+						rawMapped.divType = '1';
+					}
+					// DB 포맷 변환 (날짜, 숫자, Y/N)
+					var converted = convertRowToDbFormat(rawMapped);
+					converted.feeType = feeType;
+					converted.regUser = regUser;
+					converted.regIp   = regIp;
+					converted.updUser = regUser;
+					converted.updIp   = regIp;
+
+					// 필수값 검증
+					if (!converted.feeCode || !converted.startDt || !converted.korNm) {
+						Swal.fire({ title: '확인', text: (i + 1) + '번째 행: 수가코드, 시작일자, 한글명 값이 비어있습니다.', icon: 'warning', showConfirmButton: true, customClass: { popup: 'small-swal' } });
+						return;
+					}
+					convertedRows.push(converted);
+				}
+				pos = end;
+				if (pos < total) {
+					if (big) {
+						var pct = Math.round(pos / total * 100);
+						$('#prepProgress').text(pos.toLocaleString() + ' / ' + total.toLocaleString() + '건 확인 중...');
+						$('#prepProgressBar').css('width', pct + '%').text(pct + '%');
+					}
+					setTimeout(prepChunk, 0);
 					return;
 				}
-			} else {
-				// 선택저장: 체크된 행만 수집 (Set 기반 - 모든 페이지 포함)
-				excelCheckedSet.forEach(function(idx) {
-					var rowData = excelPreviewDT.row(idx).data();
-					if (rowData) selectedRows.push(rowData);
-				});
-				if (selectedRows.length === 0) {
+				if (convertedRows.length === 0) {
 					Swal.fire({ title: '확인', text: '저장할 행을 선택하세요.', icon: 'warning', timer: 1500, showConfirmButton: false, customClass: { popup: 'small-swal' } });
 					return;
 				}
+				Swal.fire({
+					title: '저장확인',
+					text: convertedRows.length.toLocaleString() + '건을 저장하시겠습니까?',
+					icon: 'question',
+					showCancelButton: true,
+					confirmButtonText: '예',
+					cancelButtonText: '아니오',
+					customClass: { popup: 'small-swal' }
+				}).then(function(result) {
+					if (result.isConfirmed) {
+						fn_BatchSave(convertedRows);
+					}
+				});
 			}
-
-			// 매핑 적용하여 DB 포맷 변환
-			var regUser = getCookie("s_userid") || '';
-			var regIp = getCookie("s_connip") || '';
-			var convertedRows = [];
-			for (var i = 0; i < selectedRows.length; i++) {
-				var excelRow = selectedRows[i];
-				// 엑셀 원본 → 매핑으로 DB 필드에 대입
-				var rawMapped = {};
-				for (var dbKey in map) {
-					var excelCol = map[dbKey];
-					rawMapped[dbKey] = excelRow[excelCol] !== undefined ? excelRow[excelCol] : '';
-				}
-				rawMapped.feeType = feeType;
-				// 약가, 재료대 선택 시 1-2구분 무조건 '1'
-				if (feeType !== '1') {
-					rawMapped.divType = '1';
-				}
-				// DB 포맷 변환 (날짜, 숫자, Y/N)
-				var converted = convertRowToDbFormat(rawMapped);
-				converted.feeType = feeType;
-				converted.regUser = regUser;
-				converted.regIp   = regIp;
-				converted.updUser = regUser;
-				converted.updIp   = regIp;
-
-				// 필수값 검증
-				if (!converted.feeCode || !converted.startDt || !converted.korNm) {
-					Swal.fire({ title: '확인', text: (i + 1) + '번째 행: 수가코드, 시작일자, 한글명 값이 비어있습니다.', icon: 'warning', timer: 3000, showConfirmButton: true, customClass: { popup: 'small-swal' } });
-					return;
-				}
-				convertedRows.push(converted);
-			}
-
-			Swal.fire({
-				title: '저장확인',
-				text: convertedRows.length + '건을 저장하시겠습니까?',
-				icon: 'question',
-				showCancelButton: true,
-				confirmButtonText: '예',
-				cancelButtonText: '아니오',
-				customClass: { popup: 'small-swal' }
-			}).then(function(result) {
-				if (result.isConfirmed) {
-					fn_BatchSave(convertedRows);
-				}
-			});
+			prepChunk();
 		}
 
 		// 배치 분할 저장 (병렬 전송)
@@ -2744,17 +2849,31 @@
 
 			Swal.fire({
 				title: '저장 중...',
-				html: '<div id="saveProgress">0 / ' + allRows.length + '건 처리 중... (' + CONCURRENCY + '병렬)</div>' +
-				      '<div class="progress mt-2"><div id="saveProgressBar" class="progress-bar bg-success" style="width:0%">0%</div></div>',
+				html: '<div id="saveProgress">0 / ' + allRows.length.toLocaleString() + '건 처리 중...</div>' +
+				      '<div class="progress mt-2"><div id="saveProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-success" style="width:0%">0%</div></div>' +
+				      '<div id="saveProgressSub" style="font-size:12.5px;color:#7a8594;margin-top:8px;">서버로 보내는 중...</div>',
 				allowOutsideClick: false,
 				allowEscapeKey: false,
 				showConfirmButton: false,
 				customClass: { popup: 'small-swal' }
 			});
 
+			// [2026-12-14] 첫 배치가 끝나기 전에도 「돌고 있다」가 보이게 — 경과 시간·보낸 묶음·남은 시간 어림을 1초마다 적는다
+			var saveT0 = Date.now();
+			var mmss = function(sec) { sec = Math.max(0, Math.round(sec)); return Math.floor(sec / 60) + '분 ' + ('0' + (sec % 60)).slice(-2) + '초'; };
+			var saveTick = setInterval(function() {
+				var el = document.getElementById('saveProgressSub');
+				if (!el) return;
+				var sec = (Date.now() - saveT0) / 1000;
+				var t = '경과 ' + mmss(sec) + ' · 묶음 ' + finishedBatches + ' / ' + totalBatches + ' 완료 (' + (nextBatchIdx - finishedBatches) + '개 처리 중)';
+				if (processedRows > 0 && processedRows < allRows.length) t += ' · 남은 시간 약 ' + mmss(sec / processedRows * (allRows.length - processedRows));
+				el.textContent = t;
+			}, 1000);
+
 			function finalize() {
 				if (completed) return;
 				completed = true;
+				clearInterval(saveTick);
 				var msg;
 				if (dupMode === 'update') {
 					// 덮어쓰기 Upsert: 기존(적용일자 일치)→수정, 신규→insert
@@ -2814,7 +2933,7 @@
 						finishedBatches++;
 						processedRows += batchCount;
 						var pct = Math.round((processedRows / allRows.length) * 100);
-						$('#saveProgress').text(processedRows + ' / ' + allRows.length + '건 처리 중... (' + CONCURRENCY + '병렬)');
+						$('#saveProgress').text(processedRows.toLocaleString() + ' / ' + allRows.length.toLocaleString() + '건 처리 중...');
 						$('#saveProgressBar').css('width', pct + '%').text(pct + '%');
 
 						if (finishedBatches >= totalBatches) {
