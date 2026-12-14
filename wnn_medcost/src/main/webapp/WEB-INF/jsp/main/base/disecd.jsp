@@ -1569,6 +1569,7 @@
 		var excelPreviewDT = null;
 		var excelColumnMap = {};
 		var excelCachedFile = null;
+		var excelSheetInfo = null;       // 여러 시트를 합쳐 불러왔을 때 시트별 건수(안내 줄용)
 		var excelHasMultiSheet = false;
 		var excelModalClosable = false;
 		var excelCheckedSet = new Set();
@@ -1691,6 +1692,7 @@
 			excelColumnMap = {};
 			excelCachedFile = null;
 			excelHasMultiSheet = false;
+			excelSheetInfo = null; fn_ExcelSheetInfoShow();
 			var _sb = document.getElementById('excelPreviewSearchBar');
 			if (_sb) _sb.style.display = 'none';
 			var _kw = document.getElementById('excelSearchKeyword');  if (_kw) _kw.value = '';
@@ -1763,7 +1765,76 @@
 						var dataSheetNames = workbook.SheetNames.slice();
 						excelHasMultiSheet = (dataSheetNames.length > 1);
 
+						// [2026-12-14] 시트 여러 개를 한 번에 — 머리글(1행) 이름으로 열을 맞춰 한 목록으로 합친다.
+						//   · 첫 시트의 머리글이 기준, 뒤 시트에만 있는 머리글은 뒤에 덧붙인다(그 열은 앞 시트 행에서 빈 값).
+						//   · 머리글 이름이 다르면 같은 열로 안 묶인다 → 아래 안내 줄에 「머리글 다름」으로 알려 준다.
+						var parseMulti = function(names) {
+							try {
+								var merged = null, info = [], skipped = [], diff = [];
+								for (var ni = 0; ni < names.length; ni++) {
+									var nm = names[ni];
+									var mws = workbook.Sheets[nm];
+									if (mws && !mws['!ref'] && mws['!data'] && mws['!data'].length > 0) {
+										mws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: mws['!data'].length - 1, c: (mws['!data'][0] || []).length - 1 } });
+									}
+									if (!mws || !mws['!ref']) { skipped.push(nm); continue; }
+									$('#excelProgress').text(nm + ' 시트 변환 중... (' + (ni + 1) + ' / ' + names.length + ')');
+									var jd = XLSX.utils.sheet_to_json(mws, { header: 1, defval: '' });
+									workbook.Sheets[nm] = null; mws = null;
+									if (!jd.length) { skipped.push(nm); continue; }
+									var hdr = jd[0].map(function(h) { return String(h).trim(); });
+									var map = null;   // null = 첫 시트(열 자리 그대로)
+									if (!merged) {
+										merged = [hdr.slice()];
+									} else {
+										map = []; var used = {}, added = false;
+										for (var hj = 0; hj < hdr.length; hj++) {
+											if (hdr[hj] === '') { map[hj] = -1; continue; }
+											var idx = merged[0].indexOf(hdr[hj]);
+											while (idx >= 0 && used[idx]) idx = merged[0].indexOf(hdr[hj], idx + 1);   // 같은 이름 머리글이 둘이면 다음 자리
+											if (idx < 0) { merged[0].push(hdr[hj]); idx = merged[0].length - 1; added = true; }
+											used[idx] = true; map[hj] = idx;
+										}
+										if (added) diff.push(nm);
+									}
+									var cnt = 0;
+									for (var ri = 1; ri < jd.length; ri++) {
+										var srow = jd[ri], has = false;
+										for (var rc = 0; rc < srow.length; rc++) {
+											if (srow[rc] !== '' && srow[rc] !== null && srow[rc] !== undefined) { has = true; break; }
+										}
+										if (!has) continue;
+										if (map) {
+											var orow = [];
+											for (var mj = 0; mj < srow.length; mj++) { if (map[mj] >= 0) orow[map[mj]] = srow[mj]; }
+											srow = orow;
+										}
+										merged.push(srow); cnt++;
+									}
+									jd = null;
+									if (cnt === 0) skipped.push(nm); else info.push({ name: nm, cnt: cnt });
+								}
+								workbook = null;
+								if (!merged || merged.length < 2) {
+									Swal.close();
+									Swal.fire({ title: '확인', text: '고른 시트에 데이터가 없습니다.', icon: 'warning', showConfirmButton: true, customClass: { popup: 'small-swal' } });
+									return;
+								}
+								excelSheetInfo = { list: info, skipped: skipped, diff: diff };
+								processJsonData(merged);
+							} catch(ex3) {
+								console.error('[엑셀-DISE] 여러 시트 파싱 오류:', ex3);
+								Swal.close();
+								Swal.fire({ title: '오류', text: '파싱 실패: ' + ex3.message, icon: 'error', showConfirmButton: true, customClass: { popup: 'small-swal' } });
+							}
+						};
+
 						var continueParse = function(forcedSheetName) {
+							excelSheetInfo = null;
+							if (forcedSheetName && typeof forcedSheetName !== 'string') {
+								if (forcedSheetName.length > 1) { parseMulti(forcedSheetName); return; }
+								forcedSheetName = forcedSheetName[0] || null;
+							}
 							try {
 								var ws = null;
 								var usedSheetName = '';
@@ -1843,33 +1914,30 @@
 
 						if (dataSheetNames.length > 1) {
 							Swal.close();
-							var optsHtml = '';
-							for (var oi = 0; oi < dataSheetNames.length; oi++) {
-								optsHtml += '<option value="' + dataSheetNames[oi] + '"' + (oi === 0 ? ' selected' : '') + '>' + dataSheetNames[oi] + '</option>';
-							}
-							Swal.fire({
-								title: '시트 선택',
-								html: '엑셀 파일에 데이터 시트가 <b>' + dataSheetNames.length + '개</b> 있습니다.<br>로드할 시트를 선택하세요.<br><br>'
-								    + '<select id="sheetSelect" class="swal2-select" style="display:inline-block; min-width:200px; padding:5px;">' + optsHtml + '</select>',
-								icon: 'question', showCancelButton: true,
-								confirmButtonText: '로드', cancelButtonText: '취소',
-								customClass: { popup: 'small-swal' },
-								preConfirm: function() { return document.getElementById('sheetSelect').value; }
-							}).then(function(result) {
-								if (result.isConfirmed && result.value) {
-									Swal.fire({
-										title: '엑셀 읽는 중...',
-										html: '<div id="excelProgress" style="font-size:14px;">' + result.value + ' 시트 변환 중...</div>' +
-										      '<div class="progress mt-2" style="height:20px;">' +
-										      '<div id="excelProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-info" style="width:50%">50%</div></div>',
-										allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false,
-										customClass: { popup: 'small-swal' }
-									});
-									setTimeout(function() { continueParse(result.value); }, 50);
-								} else {
-									excelCachedFile = null;
-									document.getElementById('excelFileInput').value = '';
-								}
+							// [2026-12-14] 시트를 여러 개 체크해서 한 번에 불러온다(종전 = 셀렉트로 하나만)
+							var sheetRows = dataSheetNames.map(function(n) {
+								var w = workbook.Sheets[n], rows = 0;
+								try {
+									if (w && w['!data']) rows = w['!data'].length;
+									else if (w && w['!ref']) rows = XLSX.utils.decode_range(w['!ref']).e.r + 1;
+								} catch(eR) { rows = 0; }
+								return { name: n, rows: Math.max(0, rows - 1) };
+							});
+							fn_ExcelSheetPick(sheetRows, function(picked) {
+								Swal.fire({
+									title: '엑셀 읽는 중...',
+									html: '<div id="excelProgress" style="font-size:14px;">시트 ' + picked.length + '개 변환 중...</div>' +
+									      '<div class="progress mt-2" style="height:20px;">' +
+									      '<div id="excelProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-info" style="width:50%">50%</div></div>',
+									allowOutsideClick: false,
+									allowEscapeKey: false,
+									showConfirmButton: false,
+									customClass: { popup: 'small-swal' }
+								});
+								setTimeout(function() { continueParse(picked); }, 50);
+							}, function() {
+								excelCachedFile = null;
+								document.getElementById('excelFileInput').value = '';
 							});
 							return;
 						}
@@ -1883,6 +1951,109 @@
 				}, 100);
 			};
 			reader.readAsArrayBuffer(file);
+		}
+
+		// [2026-12-14] 시트 선택 창 — 체크박스로 여러 개 고른다.
+		//   rows = [{name, rows(머리글 뺀 줄 수)}], onOk(고른 시트 이름 배열), onCancel()
+		//   모양은 ui-message(흰 카드·둥근 16·넓은 색 단추)와 맞췄다. 이 화면은 ui-message.js 를 싣지 않아 CSS 를 여기서 넣는다.
+		function fn_ExcelSheetPick(rows, onOk, onCancel) {
+			var esc = function(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+			if (!document.getElementById('xspStyle')) {
+				var st = document.createElement('style'); st.id = 'xspStyle';
+				st.textContent = ''
+					+ '.xsp-bd{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.45);z-index:20000;display:flex;align-items:center;justify-content:center;}'
+					+ '.xsp-box{background:#fff;border-radius:16px;width:460px;max-width:94vw;max-height:86vh;display:flex;flex-direction:column;padding:22px 24px 18px;box-shadow:0 14px 44px rgba(0,0,0,.28);}'
+					+ '.xsp-t{font-size:18px;font-weight:800;color:#20303a;text-align:center;}'
+					+ '.xsp-s{font-size:13.5px;color:#667;text-align:center;margin:6px 0 12px;line-height:1.5;}'
+					+ '.xsp-all{display:flex;align-items:center;gap:8px;padding:7px 12px;font-size:13.5px;font-weight:700;color:#345;border-bottom:1px solid #e4e8ee;cursor:pointer;margin:0;}'
+					+ '.xsp-list{overflow-y:auto;border:1px solid #e4e8ee;border-top:none;border-radius:0 0 10px 10px;min-height:60px;}'
+					+ '.xsp-head{border:1px solid #e4e8ee;border-bottom:none;border-radius:10px 10px 0 0;background:#f6f8fb;}'
+					+ '.xsp-row{display:flex;align-items:center;gap:8px;padding:9px 12px;font-size:14.5px;color:#223;cursor:pointer;margin:0;border-bottom:1px solid #f0f2f5;}'
+					+ '.xsp-row:last-child{border-bottom:none;}'
+					+ '.xsp-row:hover{background:#f3f8ff;}'
+					+ '.xsp-row.on{background:#eaf3ff;}'
+					+ '.xsp-row.empty{color:#a0a7b0;}'
+					+ '.xsp-row input,.xsp-all input{width:17px;height:17px;flex:0 0 auto;margin:0;cursor:pointer;}'
+					+ '.xsp-nm{flex:1 1 auto;min-width:0;word-break:break-all;}'
+					+ '.xsp-cnt{flex:0 0 auto;font-size:12.5px;color:#7a8594;}'
+					+ '.xsp-note{font-size:12.5px;color:#7a8594;margin-top:10px;line-height:1.5;}'
+					+ '.xsp-err{font-size:13px;color:#dc3545;min-height:19px;margin-top:6px;text-align:center;}'
+					+ '.xsp-act{display:flex;gap:8px;margin-top:8px;}'
+					+ '.xsp-btn{border:none;border-radius:10px;padding:11px 0;font-size:15px;font-weight:600;cursor:pointer;flex:1;}'
+					+ '.xsp-cancel{background:#eef0f3;color:#444;}.xsp-cancel:hover{background:#e2e5ea;}'
+					+ '.xsp-ok{background:#0d6efd;color:#fff;flex:2;}.xsp-ok:hover{background:#0b5ed7;}';
+				document.head.appendChild(st);
+			}
+			var old = document.getElementById('xspBd'); if (old && old.parentNode) old.parentNode.removeChild(old);
+			var h = '';
+			for (var i = 0; i < rows.length; i++) {
+				var empty = rows[i].rows <= 0;
+				h += '<label class="xsp-row' + (i === 0 ? ' on' : '') + (empty ? ' empty' : '') + '">'
+				   + '<input type="checkbox" class="xsp-chk" data-i="' + i + '"' + (i === 0 ? ' checked' : '') + '>'
+				   + '<span class="xsp-nm">' + esc(rows[i].name) + '</span>'
+				   + '<span class="xsp-cnt">' + (empty ? '빈 시트' : Number(rows[i].rows).toLocaleString() + '줄') + '</span></label>';
+			}
+			var bd = document.createElement('div'); bd.id = 'xspBd'; bd.className = 'xsp-bd';
+			bd.innerHTML = '<div class="xsp-box">'
+				+ '<div class="xsp-t">불러올 시트 선택</div>'
+				+ '<div class="xsp-s">이 파일에는 시트가 <b>' + rows.length + '개</b> 있습니다. 불러올 시트를 <b>모두 체크</b>하세요.</div>'
+				+ '<div class="xsp-head"><label class="xsp-all"><input type="checkbox" id="xspAll"> 전체 선택</label></div>'
+				+ '<div class="xsp-list">' + h + '</div>'
+				+ '<div class="xsp-note">※ 여러 시트는 <b>1행 머리글 이름</b>으로 열을 맞춰 한 목록으로 합칩니다. 머리글이 서로 다른 시트는 따로 불러오세요.</div>'
+				+ '<div class="xsp-err" id="xspErr"></div>'
+				+ '<div class="xsp-act"><button type="button" class="xsp-btn xsp-cancel" id="xspCancel">취소</button>'
+				+ '<button type="button" class="xsp-btn xsp-ok" id="xspOk">불러오기</button></div></div>';
+			document.body.appendChild(bd);
+			var chks = bd.querySelectorAll('.xsp-chk'), all = bd.querySelector('#xspAll'), okBtn = bd.querySelector('#xspOk'), err = bd.querySelector('#xspErr');
+			var sync = function() {
+				var n = 0;
+				for (var k = 0; k < chks.length; k++) {
+					if (chks[k].checked) n++;
+					chks[k].parentNode.classList.toggle('on', chks[k].checked);
+				}
+				all.checked = (n === chks.length); all.indeterminate = (n > 0 && n < chks.length);
+				okBtn.textContent = n > 0 ? '시트 ' + n + '개 불러오기' : '불러오기';
+				okBtn.style.opacity = n > 0 ? '1' : '.55';
+				if (n > 0) err.textContent = '';
+			};
+			var close = function() { document.removeEventListener('keydown', onKey, true); if (bd.parentNode) bd.parentNode.removeChild(bd); };
+			var onKey = function(e) { if (e.key === 'Escape') { e.stopPropagation(); close(); if (onCancel) onCancel(); } };
+			document.addEventListener('keydown', onKey, true);
+			bd.addEventListener('change', function(e) {
+				if (e.target === all) { for (var k = 0; k < chks.length; k++) chks[k].checked = all.checked; }
+				sync();
+			});
+			bd.querySelector('#xspCancel').onclick = function() { close(); if (onCancel) onCancel(); };
+			okBtn.onclick = function() {
+				var picked = [];
+				for (var k = 0; k < chks.length; k++) { if (chks[k].checked) picked.push(rows[+chks[k].getAttribute('data-i')].name); }
+				if (!picked.length) { err.textContent = '불러올 시트를 하나 이상 체크하세요.'; return; }
+				close(); onOk(picked);
+			};
+			sync();
+		}
+
+		// [2026-12-14] 여러 시트를 합쳐 불러왔을 때 — 어느 시트에서 몇 건 왔는지 매핑 영역 위에 한 줄로 남긴다
+		function fn_ExcelSheetInfoShow() {
+			var box = document.getElementById('excelSheetInfoBar');
+			var zone = document.getElementById('excelMappingZone');
+			if (!excelSheetInfo || !excelSheetInfo.list || !excelSheetInfo.list.length) { if (box) box.style.display = 'none'; return; }
+			if (!box && zone && zone.parentNode) {
+				box = document.createElement('div'); box.id = 'excelSheetInfoBar';
+				box.style.cssText = 'margin:0 0 8px;padding:7px 12px;background:#eef6ff;border:1px solid #cfe2ff;border-radius:8px;font-size:13px;color:#234;line-height:1.6;';
+				zone.parentNode.insertBefore(box, zone);
+			}
+			if (!box) return;
+			var esc = function(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+			var tot = 0, parts = [];
+			for (var i = 0; i < excelSheetInfo.list.length; i++) {
+				tot += excelSheetInfo.list[i].cnt;
+				parts.push(esc(excelSheetInfo.list[i].name) + ' <b>' + excelSheetInfo.list[i].cnt.toLocaleString() + '</b>건');
+			}
+			var t = '📑 시트 <b>' + excelSheetInfo.list.length + '개</b>를 합쳐 <b>' + tot.toLocaleString() + '건</b> — ' + parts.join(' · ');
+			if (excelSheetInfo.skipped.length) t += '<br><span style="color:#8a6d00;">빈 시트라 건너뜀 : ' + esc(excelSheetInfo.skipped.join(', ')) + '</span>';
+			if (excelSheetInfo.diff.length) t += '<br><span style="color:#dc3545;">머리글이 첫 시트와 다름 : ' + esc(excelSheetInfo.diff.join(', ')) + ' — 그 열은 매핑이 안 될 수 있으니 미리보기를 확인하세요.</span>';
+			box.innerHTML = t; box.style.display = '';
 		}
 
 		// 파싱된 jsonData → excelParsedData + 미리보기
@@ -1947,6 +2118,7 @@
 			$('#excelProgressBar').css('width', '92%').text('92%');
 			autoMapColumns();
 			buildMappingUI();
+			fn_ExcelSheetInfoShow();
 			$('#excelProgress').text('미리보기 테이블 생성 중...');
 			$('#excelProgressBar').css('width', '96%').text('96%');
 			setTimeout(function() {
