@@ -40,6 +40,18 @@ public class SftpController {
     // ✅ 전역 에러 핸들링
     @RestControllerAdvice
     public static class GlobalRestExceptionHandler {
+        // [2026-12-15] 요청 쪽 잘못(POST 전용 주소를 GET · 필수 파라미터 없음)은 서버 오류가 아니다.
+        //  전부 500 으로 내보내 검색 로봇이 「서버 오류(5xx)」로 집계했다 → 405 / 400 으로 돌려준다.
+        @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
+        public ResponseEntity<String> handleMethodNotSupported(org.springframework.web.HttpRequestMethodNotSupportedException e) {
+            return ResponseEntity.status(405).body("허용되지 않는 요청 방식입니다: " + e.getMessage());
+        }
+
+        @ExceptionHandler(org.springframework.web.bind.MissingServletRequestParameterException.class)
+        public ResponseEntity<String> handleMissingParam(org.springframework.web.bind.MissingServletRequestParameterException e) {
+            return ResponseEntity.status(400).body("필수 요청 값이 없습니다: " + e.getMessage());
+        }
+
         @ExceptionHandler(Exception.class)
         public ResponseEntity<String> handleException(Exception e) {
             e.printStackTrace();
