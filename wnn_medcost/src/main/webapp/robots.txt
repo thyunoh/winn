@@ -5,4 +5,17 @@ Disallow: /join/
 Disallow: /mangr/
 Disallow: /user/
 Disallow: /popup/
+# 화면 안에서만 부르는 내부 호출 주소 — 직접 열면 오류 응답이라 크롤링 제외 (2026-12-15, 서버 오류(5xx) 정리)
+# ※ /wnn_consult/login.do 와 /wnn_consult/login/ (사이트맵 안내 페이지)은 막지 않는다
+Disallow: /sftp/
+Disallow: /base/
+Disallow: /main/
+Disallow: /qps/
+Disallow: /mis/
+Disallow: /wnn_consult/mangr/
+Disallow: /wnn_consult/sftp/
+Disallow: /wnn_consult/user/
+Disallow: /wnn_consult/join/
+Disallow: /wnn_consult/base/
+Disallow: /wnn_consult/popup/
 Sitemap: https://winner797.co.kr/wnn_consult/sitemap.xml
