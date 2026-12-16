@@ -2309,3 +2309,42 @@
 - ✅**[2026-10-12 이어서 ②] 화면 pptx 6편(5·6·7·11·12·13)에 표 그림 장면 + 제목 「약 20분 · 11장면」** — 원본은 `…\요양병원_AI시리즈_화면\_원본백업_2026-10-12\` 에 보관.
   표 그림 = scratch `ai_series/gen_table.ps1`(GDI+ 로 892×735, 제목·4열 표·③ 줄 강조, 편마다 내용). 삽입 = `build_screen.ps1`(2장면 뒤 새 슬라이드 = slide3 템플릿 복제, Content_Types·rels·sldIdLst·app.xml 등록, 제목 이미지는 마지막 글줄만 다시 그림 — 부제 줄은 건드리지 않음).
   검증 = XML 정형성 오류 0 · 11장면 · 표 장면이 3번째 · 제목 이미지 확인(11회). ⚠PowerPoint 열어 보는 눈 검증은 안 했다. 실수 기록 : 제목 글줄 측정 범위를 고정 y 로 잡아 11회 부제 줄을 한 번 지웠다 → 「마지막 글줄 묶음」 방식으로 고침.
+
+## [2026-12-14 ~ 12-16] 유치도뇨관 임길순 확인 · Search Console 5xx · 운영 톰캣 잔여 프로세스 · 차등제 2027년
+### [결함 아님] 유치도뇨관(05) 14일 초과 — 대정요양병원(34282017) 임길순 480219, 2026-12 (12-14 · 검수 박혜련)
+- 문의 : 11월 평가표 두 줄(개시일 11.01·11.26, 작성일 둘 다 11.09) + 12월(개시일 12.01·작성일 12.07) — 「11.10~12.07 에 14일 초과가 아닌데 해당」.
+- 추적(운영 함수 `PATIENT_CATHETER_CHECK`) : 직전 평가표 = 11.26 줄(11.01 줄과 내용·작성일 같음) → 전월 마지막이 삽입(11.02)이라 분기 3, 시작일 = 전월 작성일+1 = **11.10**(검수 기대와 같음).
+  12월 평가표 = 제거 11.13 · **재삽입 11.23**(제거일 없음 → 작성일 12.07 까지). 1구간 11.10~11.13 = 3일 / 2구간 11.23~12.07 = **날짜 차이 14일(양끝 포함 15일)** → `day_diff >= 14` 로 Y.
+- 결론 : 규칙대로다. 작성일이 같은 11월 두 줄이나 10-01·10-08·10-17 수정과 무관. 수정 SQL 안 만듦.
+  ★`day_diff >= 14`(차이 14일 = 양끝 포함 15일 = 「14일 초과」)는 10-01 이전 백업부터 그대로인 기준 — 「차이 14일은 초과 아님」으로 바꾸면 전 병원 점수가 움직이는 **규칙 변경(결정 사안)**.
+- ⚠**운영 함수는 2026-10-17 09:54 등록본이고 `FN_ADMIT_CONT` 조건(곽삼덕 건)이 주석 처리**돼 `ADMIT_DT = p_adm_dt` 만 동작한다 — 위 10-17 절의 「09:29 적용」 뒤에 다시 등록되며 꺼진 것. 의도인지 사용자 확인 대기.
+  (운영 함수에는 「시작일이 입원일보다 이르면 입원일로 올린다」 블록도 들어 있다 — docs 의 10-17 파일과 운영 정의가 다르니 **고칠 땐 `SHOW CREATE FUNCTION` 부터**.)
+- 조회 요령 : `java -cp <tmp1 WEB-INF/lib/mysql-connector-java-8.0.29.jar> Q.java`(단일 파일, JDK 11, 첫 문장 `SET SESSION TRANSACTION READ ONLY`, 비밀번호는 context-datasource.xml 의 local 프로파일에서 읽음).
+
+### [완료 · 배포 대기] Search Console 「서버 오류(5xx)」 — winner797.co.kr (12-15, 별도 세션 작업)
+- 원인 : 화면 주소는 쿠키 없이도 200. **POST 전용·필수값 있는 내부 `.do`**(로그인 화면 스크립트에 주소가 적혀 있다 — `/wnn_consult/mangr/getfaqCdList.do`·`/sftp/download.do`·`/user/loginChk.do` 등)를 크롤러가 GET 하면
+  두 앱(wnn_medcost·wnn_consult) `SftpController` 안 `@RestControllerAdvice` 가 **모든 예외를 500** 으로 돌려줬다(원래 405·400).
+- 고침 : · [robots.txt](src/main/webapp/robots.txt) 제외 11줄(`/sftp/ /base/ /main/ /qps/ /mis/` + `/wnn_consult/` 아래 `mangr sftp user join base popup`) — 로그인 화면·`/wnn_consult/login/` 은 열어 둠
+  · 두 앱 `SftpController` 예외 처리기 : `HttpRequestMethodNotSupportedException` → 405 · `MissingServletRequestParameterException` → 400 · 나머지는 종전대로 500.
+- 배포 : robots.txt 는 파일 교체 · 자바는 **두 앱 WAR 재빌드+재기동**. 확인 = `…/wnn_consult/mangr/getfaqCdList.do` 를 브라우저로 열어 405. 그 뒤 Search Console 「수정 결과 확인」(사용자).
+  ⚠컴파일만 통과 — 서버 응답 코드는 미확인. Search Console 예시 URL 과도 대조 못 함.
+- ★**공통 예외 처리기가 전부 500 을 내면 크롤러·점검 도구에 「서버 오류」로 잡힌다** — 요청 잘못(405·400)은 4xx 로 갈라 줄 것.
+
+### [완료 · 배포 대기] 운영 톰캣이 4개 떠 있던 것 — shutdown.sh 뒤에도 자바가 안 죽는다 (12-16)
+- 증상 : 운영(접속 호스트 gcloud-seoul-…, 16GB) 메모리 68%. `ps` 에 **같은 `catalina.base=/usr/share/tomcat9` 자바가 4개**(11일·5일·2일·1일 전 기동, 각 1.5~2.6GB) + mysqld 2.8GB.
+  포트(443·8080·8005)는 가장 최근 것 하나만 잡고 있었다 = 옛 것들은 `shutdown.sh` 로 정지는 했는데 **프로세스가 끝나지 않고** 남은 것(약 6.5GB). 사용자가 `kill` 로 3개 정리.
+- 원인(추정 — 스레드 덤프로 확정 못 함, 사용자 「최근에 나타나는 증상」) : 2026-10-08 MIS 알림용 `task:scheduler`(`misTaskScheduler`)가 **일반(비데몬) 스레드**라 종료를 붙잡는다.
+  이 앱이 직접 만드는 스레드는 이것 하나뿐(wnn_consult 에는 없음), `webapps` 에 앱이 2벌이라 스레드도 2개.
+- 고침 : [context-common.xml](src/main/resources/egovframework/spring/context-common.xml) `task:scheduler` → `ThreadPoolTaskScheduler` 빈(`daemon=true`·poolSize 1·`waitForTasksToCompleteOnShutdown=false`). 평일 08:30 동작은 그대로.
+  검증 = 고친 XML 을 `XmlBeanDefinitionReader` 로 읽어 빈 생성 → 스레드 `misTaskScheduler-1 daemon=true`, shutdown 없이 JVM 이 스스로 종료. ⛔**WAR 재빌드+재기동**(설정 XML).
+- [배포_가이드.md](docs/배포_가이드.md) 재기동 절차에 경고 추가 — `shutdown.sh` 뒤 `ps -ef | grep -c "[c]atalina"` 가 **0** 인지 보고 시작, 남으면 (먼저 `jstack <PID> | grep '^"' | grep -v daemon`) `kill`, 기동 뒤 1개·포트 pid 확인.
+- ★판별 : `ss -ltnp | grep -E ':(443|8080|8005) '` 의 pid 가 실제 서비스 중인 톰캣 — **그 pid 만 빼고** 정리한다. 새 WAR 배포 뒤에도 프로세스가 남으면 원인이 스케줄러가 아니다(jstack 으로 확정).
+- ★**스프링 스케줄러·직접 만든 스레드는 데몬으로** — 비데몬 스레드 하나가 톰캣 종료를 막고, 포트는 놓기 때문에 새 톰캣이 정상으로 떠서 **쌓이는 것이 눈에 안 띈다**.
+
+### [완료 · JSP] 차등제 등록 — 신고분기 년도에 다음 해 · 저장분기 목록 전 년도 (12-16 · 박혜련)
+- 요청 ① 「12/16~20 에 2027년 1분기를 신고해야 하는데 2026년까지밖에 없다」 → [assessment.jsp](src/main/webapp/WEB-INF/jsp/main/assessment.jsp) `populateYearSelect` 가 「올해부터 과거 10년」만 만들었다
+  ⇒ **`yearQuarter`(차등제 신고분기)에만 다음 해를 맨 위에** 추가. 평가년월 `year_Select` 는 그대로, 기본 선택도 종전과 같다.
+  서버는 준비돼 있다 — 「N분기 신고값은 직전 분기 석 달」 규칙(`v_nqt`)이 운영 `SP_EVALUATION_INDICATORS_CREATE2`·`SP_INDICATORS_STRUCTURE_ZONE` 둘 다에 들어 있음(DB 확인) → 2027-1분기 저장 = 2026년 10~12월 구조영역에 반영.
+- 요청 ② 「년도 틀려도 볼 수 있게 전체보기」 → `fn_RenderGrdList` 가 선택 년도만 보여 주던 것(2026-07-03 사양)을 **전 년도, 최근 분기 먼저**로. 행 클릭·삭제는 `_grdListData`(정렬된 목록) 색인 그대로.
+  목록 틀 `#grdListWrap` 에 `max-height:330px; overflow:auto`. 빈 문구 「저장된 자료가 없습니다.」. ⇒ 위 2026-07-03 절의 「그리드는 선택 년도만 표시」는 이것으로 대체.
+- 검증 = 고친 함수 문법 확인뿐(브라우저 미확인). JSP 만 → 파일 교체. ※사용자는 처음에 `assesCheck.jsp` 라 했으나 차등제 폼은 assessment.jsp 에 있다.
