@@ -693,7 +693,7 @@ th.noArrow {
 								</table>
 								<!-- 저장된 분기 목록 그리드 (차등제 01~04 화면 전용) — 행 클릭 시 위 폼에 적용. 화면 넘치면 좌우 스크롤 -->
 								<div id="grdListWrap"
-									style="display: none; overflow-x: auto; margin-top: auto; min-height: 245px; border: 1px solid #e6e8eb; border-radius: 6px;">
+									style="display: none; overflow: auto; margin-top: auto; min-height: 245px; max-height: 330px; border: 1px solid #e6e8eb; border-radius: 6px;">
 									<%-- 2026-07-30: 표는 우측 끝까지(100%) 쓰되, 남는 폭은 전부 **수정자(11번째) 칸**이 갖는다.
 									       숫자 칸들은 width:1% + nowrap 로 내용 폭에 딱 붙는다(종전엔 남는 폭이 숫자 칸에 배분돼 벌어져 보였음).
 									       ※열을 넣고 빼면 nth-child(11) 번호도 같이 바꿔야 한다(신고분기1 … 약사재직일수10, 수정자11, 수정일시12, 삭제13). --%>
@@ -2814,7 +2814,7 @@ function fn_Select(showMsg) {
 
 // ── 저장된 분기 목록 그리드 (차등제 01~04) ──────────────────────────
 var _grdAllData = [];    // 전체(전 년도) 저장 목록
-var _grdListData = [];   // 현재 그리드 표시 중(선택 년도) 목록
+var _grdListData = [];   // 현재 그리드 표시 중 목록(전 년도, 최근 분기 먼저)
 function _grdEsc(v){ return (v==null?'':String(v)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 // autoLatest=true 면(조회하기) 최종(최근) 분기를 자동 선택·표시
 function fn_LoadGrdList(autoLatest) {
@@ -2844,25 +2844,26 @@ function fn_LoadGrdList(autoLatest) {
                 }
                 fn_Select();
             }
-            fn_RenderGrdList();   // 선택 년도(#yearQuarter) 자료만 표시
+            fn_RenderGrdList();   // 전 년도 표시
             var wrap = document.getElementById("grdListWrap");
             if (wrap) wrap.style.display = 'block';
         },
         error: function(x, s, e) { console.error("selectHospGrdList error:", s, e); }
     });
 }
-// 그리드 렌더 — 선택 년도(#yearQuarter)의 자료만 표시. 없으면 "해당년도 자료없음" 안내
+// 그리드 렌더 — [2026-12-16] 전 년도 자료를 다 보여 준다(최근 분기가 위). 종전에는 선택 년도(#yearQuarter)만이라
+//   년도를 바꾸지 않으면 지난해·다음 해 신고분이 안 보였다. 행을 누르면 그 년도·분기가 위 폼에 올라온다.
 function fn_RenderGrdList() {
     var tb = document.getElementById("grdListBody");
     if (!tb) return;
-    var yy = String($("#yearQuarter").val() || '');
-    var rows = [];
-    for (var fi = 0; fi < _grdAllData.length; fi++) {
-        if (String(_grdAllData[fi].startYy || '') === yy) rows.push(_grdAllData[fi]);
-    }
+    var rows = _grdAllData.slice().sort(function(a, b) {
+        var ka = String(a.startYy || '') + String(a.qterFlag || '');
+        var kb = String(b.startYy || '') + String(b.qterFlag || '');
+        return ka < kb ? 1 : (ka > kb ? -1 : 0);
+    });
     _grdListData = rows;
     if (!rows.length) {
-        tb.innerHTML = '<tr><td colspan="13" style="color:#999; padding:14px;">' + _grdEsc(yy) + '년 저장된 자료가 없습니다.</td></tr>';   // 수정자 열 추가로 12→13 (2026-07-30)
+        tb.innerHTML = '<tr><td colspan="13" style="color:#999; padding:14px;">저장된 자료가 없습니다.</td></tr>';   // 수정자 열 추가로 12→13 (2026-07-30)
         return;
     }
     var html = '';
