@@ -5479,6 +5479,14 @@ $(document).ready(function() {
 	    var targetYear  = savedYear  ? parseInt(savedYear, 10)  : currentYear;
 	    var targetMonth = savedMonth ? parseInt(savedMonth, 10) : current_Mon;
 
+	    // [2026-12-16] 차등제 신고분기 년도에만 「다음 해」를 맨 위에 둔다 — 다음 해 1분기 차등제는 12월에 신고한다
+	    //   (12/16~20 에 2027년 1분기 신고인데 목록이 2026 까지뿐이라 등록을 못 했다). 평가년월 년도(year_Select)는 그대로.
+	    const optionNext = document.createElement('option');
+	    optionNext.value = currentYear + 1;
+	    optionNext.textContent = currentYear + 1;
+	    if ((currentYear + 1) === targetYear) optionNext.selected = true;
+	    yearQuarter.appendChild(optionNext);
+
 	    // 당해년도 포함 10년 Setting
 	    for (let i = 0; i <= 9; i++) {
 
