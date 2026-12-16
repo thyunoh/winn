@@ -12,7 +12,15 @@
 
     <!-- @Scheduled 켜기 (2026-10-08) — MIS 업무 알림 자동 발송(MisNotiScheduler, 평일 08:30). 스레드 1개면 충분하다.
          ★실제로 보낼지는 mail.properties 의 noti.auto.enabled 가 정한다(기본 꺼짐 — 개발 PC 톰캣이 운영 DB 를 보므로). -->
-    <task:scheduler id="misTaskScheduler" pool-size="1" />
+    <!-- [2026-12-16] task:scheduler(일반 스레드) → 데몬 스레드. 일반 스레드는 톰캣이 정지해도 자바 프로세스를 붙잡아
+         shutdown.sh 뒤에 옛 톰캣이 남았다(운영에 4개가 쌓여 메모리 6.5GB 점유). 데몬이면 프로세스 종료를 막지 못한다.
+         예약 동작(평일 08:30)은 그대로. -->
+    <bean id="misTaskScheduler" class="org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler">
+        <property name="poolSize" value="1" />
+        <property name="daemon" value="true" />
+        <property name="threadNamePrefix" value="misTaskScheduler-" />
+        <property name="waitForTasksToCompleteOnShutdown" value="false" />
+    </bean>
     <task:annotation-driven scheduler="misTaskScheduler" />
 
 	<bean id="messageSource" class="org.springframework.context.support.ReloadableResourceBundleMessageSource">
